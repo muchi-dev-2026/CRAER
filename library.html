@@ -401,7 +401,7 @@ html,body{
 }
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
-html,body{width:100%;height:100%;background:#020005;color:#f0d0e8;font-family:'RocknRoll One','Potta One',-apple-system,sans-serif;overflow:hidden}
+html,body{width:100%;height:100%;background:#020005;color:#f0d0e8;font-family:'RocknRoll One','Potta One',-apple-system,sans-serif;overflow:hidden;touch-action:pan-x pan-y;-webkit-text-size-adjust:100%}
 
 #game {
   display: none;
@@ -837,6 +837,72 @@ html,body{width:100%;height:100%;background:#020005;color:#f0d0e8;font-family:'R
 #heroAvatarWrap.stage-3{ border-color:#ff6600; box-shadow:0 0 22px rgba(255,102,0,0.9); animation:avatarGlow 1s ease-in-out infinite alternate; }
 #heroAvatarWrap.stage-4{ border-color:#ff0033; box-shadow:0 0 25px rgba(255,0,51,1); animation:avatarGlow 0.3s ease-in-out infinite alternate; }
 
+#freeNav{position:fixed;top:10px;left:10px;z-index:99999;display:none;gap:6px}
+#freeNav button{width:44px;height:30px;padding:0;background:rgba(0,0,0,.35);border:1px solid rgba(255,105,180,.6);border-radius:4px;color:#ffe6f2;font-size:13px;cursor:pointer;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#freeNav button:disabled{opacity:.3;pointer-events:none}
+#touchFx{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:24}
+/* evideo（重ねる演出）と、ヒット時の揺れ */
+#efxLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:22}
+#efxLayer canvas{position:absolute;transform:translate(-50%,-50%);height:auto}
+#efxLayer video{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+#canvas.hit-shake-1,#imageDisplay.hit-shake-1,#game.hit-shake-1{animation:contShake1 .07s ease-in-out 4 alternate}
+#canvas.hit-shake-2,#imageDisplay.hit-shake-2,#game.hit-shake-2{animation:contShake2 .06s ease-in-out 5 alternate}
+#canvas.hit-shake-3,#imageDisplay.hit-shake-3,#game.hit-shake-3{animation:contShake3 .05s ease-in-out 6 alternate}
+#screen.touch-on{touch-action:none}
+.t-core{position:absolute;width:40px;height:40px;margin:-20px 0 0 -20px;border-radius:50%;opacity:0;mix-blend-mode:screen;transition:opacity .12s,width .2s,height .2s,margin .2s;background:radial-gradient(circle,rgba(255,240,248,.95),rgba(255,42,133,.6) 42%,rgba(255,0,110,0) 75%)}
+.t-core.on{opacity:1}.t-core.t2{width:54px;height:54px;margin:-27px 0 0 -27px}.t-core.t3{width:68px;height:68px;margin:-34px 0 0 -34px}
+.t-heart{position:absolute;color:#ff7ab8;text-shadow:0 0 10px #ff3d95;animation:tRise 1s ease-out forwards}
+@keyframes tRise{0%{opacity:0;transform:translate(-50%,0) scale(.6)}20%{opacity:1}100%{opacity:0;transform:translate(-50%,-85px) scale(1.2)}}
+.t-ono{position:absolute;font-weight:800;white-space:nowrap;color:#fff2f8;text-shadow:0 0 6px #ff2a85,0 0 16px #ff006e,0 1px 3px #000;opacity:0;transform:translate(-50%,-50%);transition:opacity .14s}
+.t-ono.on{opacity:1;animation:tPop .26s cubic-bezier(.22,1.25,.36,1)}
+@keyframes tPop{0%{scale:.72}60%{scale:1.14}100%{scale:1}}
+.t-bolt{position:absolute;overflow:visible;mix-blend-mode:screen;animation:tZap .14s steps(2) forwards}
+.t-bolt polyline{fill:none;stroke:#ff6fb5;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@keyframes tZap{0%{opacity:1}100%{opacity:0}}
+.t-ember{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;box-shadow:0 0 6px #ff2a85;mix-blend-mode:screen;animation:tEmber .32s ease-out forwards}
+@keyframes tEmber{to{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.2)}}
+#heroAvatarWrap{touch-action:none}
+#heroAvatarWrap.recovering{border-color:#68b8ff;box-shadow:0 0 22px #68b8ff,inset 0 0 16px rgba(143,243,255,.5)}
+#heroAvatarWrap.pulling{border-color:#ff3d95;box-shadow:0 0 24px #ff3d95;animation:tShake .14s infinite}
+@keyframes tShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-2.5px)}75%{transform:translateX(2.5px)}}
+.t-ghost{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;display:none;border:2px solid #ff7ab8;background:radial-gradient(circle,rgba(255,230,245,.9),rgba(255,42,133,.55) 55%,rgba(104,184,255,.25));box-shadow:0 0 16px #ff2a85;animation:tOrb .35s ease-in-out infinite alternate}
+.t-ghost.on{display:block}
+.t-ghost b{position:absolute;top:38px;left:50%;transform:translateX(-50%);white-space:nowrap;font:800 10px system-ui,sans-serif;color:#ffd6ea;background:rgba(25,4,18,.86);border:1px solid #ff5fa3;border-radius:99px;padding:2px 8px;display:none}
+.t-ghost.warn b{display:block}
+@keyframes tOrb{to{transform:scale(1.18)}}
+#screen,#screen *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;-webkit-tap-highlight-color:transparent}
+#heroAvatarWrap,#heroAvatarWrap *{touch-action:none}
+.t-vid{position:absolute;width:150px;height:260px;margin:-130px 0 0 -75px;mix-blend-mode:screen;opacity:0;pointer-events:none;-webkit-mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 45%,transparent 100%);mask-image:radial-gradient(ellipse 50% 50% at 50% 50%,#000 45%,transparent 100%);transition:opacity .12s}
+.t-vid.on{opacity:1}
+.t-src{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
+
+/* ===== 敵HPバー（戦闘中は常時表示。hp: を書いた敵のみ）。形は下のゲージ（.main-bar-bg）に合わせてある。調整はここの変数で ===== */
+#enemyHp{--ehp-top:14px;--ehp-left:10px;--ehp-gap:8px;--ehp-h:20px;--ehp-fill:#ff4f9a;--ehp-trail:#ffd1e6;
+  position:absolute;top:var(--ehp-top);left:var(--ehp-left);right:130px;z-index:40;pointer-events:none;opacity:0;transition:opacity .3s;--p:1}
+#enemyHp.on{opacity:1}
+#enemyHp .ehp-bar{position:relative;box-sizing:border-box;height:var(--ehp-h);padding:2px;border-radius:6px;background:rgba(10,2,8,.85);box-shadow:0 0 12px rgba(255,0,100,.5);overflow:hidden}
+#enemyHp .ehp-bar i{position:absolute;left:2px;top:2px;right:2px;bottom:2px;display:block;border-radius:3px;transform-origin:left center;transform:scaleX(var(--p))}
+#enemyHp .ehp-lab{position:absolute;inset:0;z-index:3;display:flex;justify-content:space-between;align-items:center;gap:6px;padding:0 8px;pointer-events:none}
+#enemyHp .ehp-name{font-family:'Shippori Mincho',serif;font-size:11px;color:#fff;text-shadow:0 0 4px #000,0 0 2px #000,1px 1px 1px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62%}
+#enemyHp .ehp-dock{flex:none;margin-left:auto}
+/* 次の攻撃までの表示：hp: のある敵では、アバターからバーの中に移る（部品は同じ。置き場所と見た目だけ変える） */
+#enemyHp #nextAttackNotice{position:static;top:auto;left:auto;right:auto;z-index:auto;background:none;backdrop-filter:none;padding:0;gap:4px;font-size:11px;text-shadow:0 0 4px #000,0 0 2px #000,1px 1px 1px #000}
+#enemyHp #nextAttackSec{font-size:11px;min-width:3.8em;text-align:right;text-shadow:0 0 4px #000,0 0 2px #000,1px 1px 1px #000}
+#enemyHp .ehp-trail{background:var(--ehp-trail);transition:transform .6s ease .35s}
+#enemyHp .ehp-fill{background:var(--ehp-fill);box-shadow:0 0 10px var(--ehp-fill);transition:transform .25s ease}
+#xfade{position:absolute;inset:0;z-index:10;pointer-events:none;opacity:0;background:#fff}
+.t-bnd-old{position:absolute;left:50%;top:14%;transform:translateX(-50%);padding:6px 14px;border-radius:99px;background:rgba(25,4,18,.86);border:1px solid #ff5fa3;color:#ffd6ea;font:800 14px system-ui,sans-serif;letter-spacing:.1em;white-space:nowrap;display:none;box-shadow:0 0 14px rgba(255,30,130,.7)}
+.t-bnd-old.on{display:block}
+/* 拘束：アバターに重ねる。文字は「↔」と●○だけ。枠は紫、アバターは揺れる */
+#heroAvatarWrap.binding{border-color:#c25bff;box-shadow:0 0 22px #c25bff,inset 0 0 18px rgba(194,91,255,.55);animation:tShake .09s infinite}
+.t-bnd{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:2px;pointer-events:none;z-index:6;background:rgba(40,6,50,.45);color:#fff;text-shadow:0 0 6px #c25bff,0 0 2px #000;font-weight:800}
+.t-bnd.on{display:flex}
+.t-bnd i{font-style:normal;font-size:30px;line-height:1;animation:tBndArrow .3s ease-in-out infinite alternate}
+.t-bnd span{font-size:11px;letter-spacing:.12em}
+@keyframes tBndArrow{from{transform:translateX(-7px)}to{transform:translateX(7px)}}
+
+.t-pull{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;pointer-events:none;opacity:0;z-index:5;transition:opacity .3s}
+.t-ghost.tagonly{display:block;background:none;border:0;box-shadow:none;animation:none}
 @keyframes avatarGlow{ 0%{ transform: scale(1); } 100%{ transform: scale(1.04); } }
 #heroAvatarSprite {
   width: 192px; height: 192px;
@@ -1354,6 +1420,7 @@ html,body{width:100%;height:100%;background:#020005;color:#f0d0e8;font-family:'R
 <body>
   <div id="lib_game">
     
+<div id="freeNav"><button id="btnPrev" type="button">◀</button><button id="btnNext" type="button">▶</button></div>
 <button id="lib_skipToggle" class="lib_skipToggle">SKIP OFF</button>
 <button id="lib_recapCC" class="lib_skipToggle" style="display: none; top: 50px;">CC OFF</button>
     
@@ -1869,6 +1936,8 @@ async function showStartScreen() {
 // ===== 図書館画面 =====
 async function showLibrary() {
   startBgVideo.pause();
+  if (window.idx && window.idx.gameState) { window.idx.gameState.freePlay = false; window.idx.gameState.noDefeatRecord = false; }
+  if (typeof freeNav !== 'undefined' && freeNav) freeNav.style.display = 'none';
   
   // ★追加：スキップボタンを元に戻す
   const skipBtn = document.getElementById("lib_skipToggle");
@@ -1921,12 +1990,14 @@ async function showLibrary() {
   libraryScreen.style.transition = "none";
   
   commandLayer.innerHTML = "";
+  let _wins = {};   // ★追加：勝ったことのある敵の名前の先頭に † を付ける
+  try { _wins = JSON.parse(localStorage.getItem('craer_wins_by_enemy') || '{}'); } catch (e) {}
   state.enemies.forEach(enemy => {
     const btn = document.createElement("button");
     btn.className = "lib_command";
     const nameEl = document.createElement("span");
     nameEl.className = "lib_command-name";
-    nameEl.textContent = enemy.name;
+    nameEl.textContent = (_wins[enemy.name] > 0 ? '† ' : '') + enemy.name;
     nameEl.style.animationDelay = (Math.random() * 4).toFixed(2) + "s";
     nameEl.style.animationDuration = (1.5 + Math.random() * 2).toFixed(2) + "s";
     btn.appendChild(nameEl);
@@ -2162,14 +2233,22 @@ folderButton.onclick = () => {
       }
       
       const folderMap = {};
+      const fxFiles = {};   // effects フォルダ：敵ではなく、全敵で共通の動画・画像を置く場所
       files.forEach(f => {
         const relPath = f.webkitRelativePath || f.name;
         const parts = relPath.split("/");
         if (parts.length >= 3){
           const name = parts[1];
+          if (name.toLowerCase() === "effects") { fxFiles[parts.slice(2).join("/")] = f; return; }
           if (!folderMap[name]) folderMap[name] = {};
           folderMap[name][parts.slice(2).join("/")] = f;
         }
+      });
+      // 共通の動画・画像（一度だけURLを作って、全敵で使い回す）
+      const fxVideos = {}, fxImages = {};
+      Object.entries(fxFiles).forEach(([k, f]) => {
+        if (/\.(mp4|webm)$/i.test(k)) fxVideos[k] = URL.createObjectURL(f);
+        else if (/\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(k)) fxImages[k] = URL.createObjectURL(f);
       });
       
       const names = Object.keys(folderMap);
@@ -2207,6 +2286,9 @@ Object.entries(folder).forEach(([k, f]) => {
     images[k] = URL.createObjectURL(f);
   }
 });
+// effects の共通ファイルを足す。敵フォルダに同じ名前があれば、そちらを優先（敵のファイルを先に並べるので、先頭の動画の選び方も変わらない）
+Object.keys(fxVideos).forEach(k => { if (!(k in videos)) videos[k] = fxVideos[k]; });
+Object.keys(fxImages).forEach(k => { if (!(k in images)) images[k] = fxImages[k]; });
 
 state.enemies.push({
   name,
@@ -2316,8 +2398,10 @@ document.getElementById("lib_recapClearButton")?.addEventListener("click", () =>
   
   // ★追加：敵個別累計もリセット
   localStorage.removeItem('craer_defeats_by_enemy');
+  localStorage.removeItem('craer_wins_by_enemy');
   if (window.idx && window.idx.gameState) {
     window.idx.gameState.defeatsByEnemy = {};
+    window.idx.gameState.winsByEnemy = {};
   }
   
   // ★追加：初回イントロ視聴フラグもリセット（次回起動時に初回イントロから）
@@ -2599,6 +2683,9 @@ const closeBtn = document.getElementById("lib_skipToggle"); // ★追加：右�
 const btn1 = document.getElementById("btn1");
 const btn2 = document.getElementById("btn2");
 const btn3 = document.getElementById("btn3");
+const btnPrev = document.getElementById("btnPrev");
+const btnNext = document.getElementById("btnNext");
+const freeNav = document.getElementById("freeNav");
 const title1 = document.getElementById("title1");
 const title2 = document.getElementById("title2");
 const title3 = document.getElementById("title3");
@@ -2629,6 +2716,9 @@ const gameState = {
   heroMsgTimer: null, heroTypewriterTimer: null,
   playSessionId: 0,
 defeatedScenes: [], // ★追加：敗北記録
+  freeStages: null,
+  noDefeatRecord: false,   // ★yuwaku に入ったら true（敗北を記録しない）
+  freePlay: false,   // ★フリープレイ中は、ゲージが100でも敗北しない
   defeatsByEnemy: {}, // ★追加：敵個別累計
 recapReturnTo: null, // ★追加：回想後の復帰先STAGE名
   recapReturnPleasure: null, // ★追加：回想後の復帰時pleasure値（null なら変更なし）
@@ -2743,9 +2833,11 @@ function parseSfxFile(text) {
       const tag = line.slice(1).trim().toUpperCase();
       if (tag === 'ATTACK') currentSection = 'attack';
       else if (tag === 'DEFEAT') currentSection = 'defeat';
+      else if (/^TOUCH_(CALL|SFX[123])$/.test(tag)) { currentSection = 't:' + tag; (data.touch = data.touch || {})[tag] = []; }
       else currentSection = null;
       return;
     }
+    if (currentSection && currentSection.startsWith('t:')) { data.touch[currentSection.slice(2)].push(line); return; }
     if (currentSection === 'attack') attackList.push(line);
     else if (currentSection === 'defeat') defeatList.push(line);
   });
@@ -2755,18 +2847,45 @@ function parseSfxFile(text) {
   return data;
 }
 
+const DEF_STAGE_KEY = '\u0000DEFAULT_STAGE';
+let _hitSeq = 0;
 function parseNewTimeline(text) {
   const data = { stages: {}, defaultSerifs: {}, APPEAR: {}, DEFEAT: {} };
   let currentContext = 'GLOBAL'; 
   let currentStage = null;
   let currentEventObj = null;
   let currentDefaultKey = null;
+  let missObj = null;   // 見出しの直下に書いた miss: の続き（tag / serif / serif1）を受ける
 
   const lines = text.split('\n');
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i].trim();
     if (!line || line.startsWith('#')) continue;
     const upperLine = line.toUpperCase();
+
+    // ★追加：HPバーに出す敵の表示名（任意。ファイルの先頭に書く）  例: name: 搾精アンドロイド
+    if (currentContext === 'GLOBAL' && !currentEventObj && /^name\s*:/i.test(line)) {
+      const nm = line.slice(line.indexOf(':') + 1).trim();
+      if (nm) data.name = nm;
+      continue;
+    }
+    // ★追加：触る・回復を敵ごとに入/切（ファイルの先頭に書く）  例: touch: on ／ touch: off
+    if (currentContext === 'GLOBAL' && !currentEventObj && /^touch\s*:\s*(on|off)\s*$/i.test(line)) {
+      data.touch = /on\s*$/i.test(line) ? 'on' : 'off';
+      continue;
+    }
+    // ★追加：触る・回復を有効にし、触り始めから快楽が +N 上がったらボタンへ（ファイルの先頭）  例: btn: +20 3
+    if (currentContext === 'GLOBAL' && !currentEventObj && /^btn\s*:/i.test(line)) {
+      const bt = parseBtn(line.slice(line.indexOf(':') + 1));
+      if (bt) data.btn = bt;
+      continue;
+    }
+    // ★追加：敵のHP（ファイルの先頭、STAGE や APPEAR より前に書く）  例: hp: 100
+    if (currentContext === 'GLOBAL' && !currentEventObj && /^hp\s*:/i.test(line)) {
+      const hpNum = parseFloat(line.slice(line.indexOf(':') + 1));
+      if (hpNum > 0) data.hp = hpNum;
+      continue;
+    }
 
 if (upperLine.startsWith('STAGE ')) {
   const match = line.match(/^STAGE\s+(.+)$/i);
@@ -2775,6 +2894,7 @@ if (upperLine.startsWith('STAGE ')) {
     if (!data.stages[currentStage]) data.stages[currentStage] = {};
     currentContext = 'STAGE';
     currentEventObj = null;
+    missObj = null;
   }
   continue;
 }
@@ -2791,6 +2911,49 @@ if (currentContext === 'STAGE' && currentStage) {
   }
 }
 
+    // ★追加：このステージでは攻撃判定（_HIT）と失敗表示を使わない。選択画面など、ボタンを「ただの選択」にしたいステージの見出しの下に書く  例: hit: off ／ 攻撃判定: off
+    if (currentContext === 'STAGE' && currentStage && /^(hit|攻撃判定)\s*:\s*off\s*$/i.test(line)) {
+      data.stages[currentStage]['HIT_OFF'] = true;
+      continue;
+    }
+    // ★追加：ステージの回復上限（ゲージ%）。STAGE 見出しの次の行に書く  例: gauge: 60 ／ 回復上限: 60
+    if (currentContext === 'STAGE' && currentStage && /^(gauge|回復上限)\s*:/i.test(line)) {
+      const g = parseFloat(line.slice(line.indexOf(':') + 1));
+      if (g >= 0 && g <= 100) data.stages[currentStage]['GAUGE_CAP'] = g;
+      continue;
+    }
+    // ★追加：失敗表示  miss: miss.mp4 @50,50 ／ miss: off   STAGE・DEFAULT STAGE の見出しのすぐ下に書く
+    //   続けて tag: / serif: / serif1: を書くと、失敗のときのセリフになる。ステージ内の miss: は DEFAULT より優先（miss: off で、そのステージだけ消す）
+    if (currentContext === 'STAGE' && currentStage && !currentEventObj) {
+      if (/^miss\s*:/i.test(line)) {
+        const mv = line.slice(line.indexOf(':') + 1).trim();
+        if (/^off$/i.test(mv)) missObj = data.stages[currentStage]['MISS'] = { off: true };
+        else if (mv && !/^on$/i.test(mv)) missObj = data.stages[currentStage]['MISS'] = { ev: mv };
+        else missObj = null;
+        continue;
+      }
+      if (missObj && !missObj.off && /^(tag|serif1?)\s*:/i.test(line)) {
+        const ci = line.indexOf(':');
+        missObj[line.slice(0, ci).trim().toLowerCase()] = line.slice(ci + 1).trim();
+        continue;
+      }
+    }
+    // ★追加：先頭に書くと、その敵全体のデフォルト（数字で始まるステージの自動より後に使う）
+    if (currentContext === 'GLOBAL' && !currentEventObj && /^(gauge|回復上限)\s*:/i.test(line)) {
+      const g = parseFloat(line.slice(line.indexOf(':') + 1));
+      if (g >= 0 && g <= 100) data.gauge = g;
+      continue;
+    }
+
+    // ★追加：全ステージ共通の攻撃判定（BUTTON1_HIT など）を書く場所  例: DEFAULT STAGE
+    if (upperLine === 'DEFAULT STAGE' || upperLine === 'DEFAULT_STAGE') {
+      currentStage = DEF_STAGE_KEY;
+      if (!data.stages[currentStage]) data.stages[currentStage] = {};
+      currentContext = 'STAGE';
+      currentEventObj = null;
+      missObj = null;
+      continue;
+    }
     if (upperLine === 'DEFAULT SERIFS' || upperLine === 'DEFAULT_SERIFS') {
       currentContext = 'DEFAULT_SERIFS';
       currentEventObj = null;
@@ -2828,14 +2991,21 @@ if (currentContext === 'STAGE' && currentStage) {
     }
 
     const upperKey = upperLine.replace(/\s+/g, '_').replace(/:$/, '');
-        if (['WAIT', 'ENEMY_ATTACK', 'BUTTON1', 'BUTTON2', 'BUTTON3', 'COMMAND_GUIDE', 'DEFAULT', 'CLOSE'].includes(upperKey)) {
+    // ★追加：攻撃判定ブロック  BUTTON1_HIT ／ BUTTON1_HIT 60（ゲージ60%以下のとき）
+    if (currentContext === 'STAGE' && /^BUTTON[1-3]_HIT(_\d+)?$/.test(upperKey)) {
+      if (!data.stages[currentStage][upperKey]) data.stages[currentStage][upperKey] = { actions: [] };
+      currentEventObj = data.stages[currentStage][upperKey];
+      currentEventObj._hk = upperKey; currentEventObj._hs = currentStage;   // timer: が来たら別キーへ移す（同じ見出しを別の窓で複数書ける）
+      continue;
+    }
+        if (['WAIT', 'ENEMY_ATTACK', 'BUTTON1', 'BUTTON2', 'BUTTON3', 'COMMAND_GUIDE', 'DEFAULT', 'CLOSE', 'TOUCH'].includes(upperKey)) {
       if (currentContext === 'STAGE') {
         if (!data.stages[currentStage][upperKey]) data.stages[currentStage][upperKey] = { actions: [] };
         currentEventObj = data.stages[currentStage][upperKey];
       }
       continue;
     }
-    if (['APPEAR', 'DEFEAT'].includes(upperKey)) {
+    if (['APPEAR', 'DEFEAT', 'WIN'].includes(upperKey)) {   // WIN：HPが0になったあとの流れ（全体イベント）
       if (!data[upperKey]) data[upperKey] = { actions: [] };
       currentEventObj = data[upperKey];
       continue;
@@ -2846,6 +3016,21 @@ if (currentContext === 'STAGE' && currentStage) {
       const colonIdx = line.indexOf(':');
       const key = line.slice(0, colonIdx).trim();
       const val = line.slice(colonIdx + 1).trim();
+
+      // ★_HIT の窓：timer: 0.5-1.5 ＝ 敵の攻撃までの残り秒（小数可）。窓の内で押したときだけ、その _HIT が候補になる
+      if (key.toLowerCase() === 'timer') {
+        const tm = val.match(/^([\d.]+)\s*[-~〜]\s*([\d.]+)$/);
+        if (tm && currentEventObj._hk) {
+          const a = parseFloat(tm[1]), b = parseFloat(tm[2]);
+          currentEventObj.timer = [Math.min(a, b), Math.max(a, b)];
+          const st = data.stages[currentEventObj._hs];
+          if (st && st[currentEventObj._hk] === currentEventObj) {
+            delete st[currentEventObj._hk];
+            st[currentEventObj._hk + '~' + (++_hitSeq)] = currentEventObj;
+          }
+        }
+        continue;
+      }
 
       if (key === 'video') {
         let videoStr = val;
@@ -2862,8 +3047,9 @@ if (currentContext === 'STAGE' && currentStage) {
 
         let videoClip = null;
         let inlineTag = null;
-        if (videoStr.startsWith('file:')) {
-          const fileContent = videoStr.slice(5).trim();
+        const bareFile = /^[^\s:]+\.(?:mp4|webm|mov|m4v|jpe?g|png|gif|webp|bmp|svg)(?=\s|$)/i.test(videoStr);   // file: が無くても、先頭がファイル名ならファイルとして扱う
+        if (videoStr.startsWith('file:') || bareFile) {
+          const fileContent = (videoStr.startsWith('file:') ? videoStr.slice(5) : videoStr).trim();
           const fileRangeMatch = fileContent.match(/^(.+?\.mp4|\S+)\s+([\d\.]+)-([\d\.]+)(?:\s+(.+))?$/i);
           const fileOnlyMatch = fileContent.match(/^(.+?\.mp4|\S+)(?:\s+(.+))?$/i);
           if (fileRangeMatch) {
@@ -2919,6 +3105,11 @@ if (currentContext === 'STAGE' && currentStage) {
           currentEventObj.pleasureVal = pNum;
         } else if (key === 'nextStage') {
   currentAction.nextStage = val; currentEventObj.nextStage = val;
+} else if (key === 'freeplay' || key === 'freePlay') {
+  currentAction.freeplay = val; currentEventObj.freeplay = val;
+} else if (key.toLowerCase() === 'hp') {
+  // ★追加：動画の下に  hp: off  と書くと、その時点から敵のHPバーと攻撃判定（_HIT）を外す（この戦闘のあいだ）。選択画面から誘惑・フリープレイへ入るときなどに使う
+  currentAction.hp = val; currentEventObj.hp = val;
 } else if (key === 'recapPlay') {
   // ★追加：回想自動再生指定
   // 例: "3" / "1,3,5" / "1-5" / "1,3,5 > kaiso_wait"
@@ -2930,6 +3121,8 @@ if (currentContext === 'STAGE' && currentStage) {
   currentAction.ui = val; currentEventObj.ui = val;
 } else if (key === 'css') {                    // ★追加
   currentAction.css = val; currentEventObj.css = val;
+} else if (key === 'touch') {
+  currentAction.touch = val; currentEventObj.touch = val;
 } else if (key === 'goto') {
   currentAction.goto = val; currentEventObj.goto = val;
 } else {
@@ -2938,6 +3131,7 @@ if (currentContext === 'STAGE' && currentStage) {
       }
     }
   }
+  if (data.stages[DEF_STAGE_KEY]) { data.defaultStage = data.stages[DEF_STAGE_KEY]; delete data.stages[DEF_STAGE_KEY]; }
   return data;
 }
 
@@ -3118,8 +3312,46 @@ function getCurrentStageLevel() {
 }
 
 // ★追加：nextStage の敗北回数条件を解決
+// ★追加：nextStage の複数候補  hp 0 WIN else 1 ／ hp 0 WIN | pl 50 1 else 0
+//   左から順に判定し、最初に条件を満たしたものに進む。全部満たさなければ現在のステージのまま。
+//   「else」は前後にスペースが必要。「|」（全角 ｜ も可）は、スペースなしでも区切りになる。
+const NS_SPLIT = /\s+else\s+|\s*[|｜]\s*/i;
 function resolveNextStage(val) {
+  const parts = String(val).split(NS_SPLIT).map(x => x.trim()).filter(Boolean);
+  if (parts.length <= 1) return resolveNextStageOne(val, false);
+  for (const p of parts) {
+    const r = resolveNextStageOne(p, true);
+    if (r !== null) return r;
+  }
+  return gameState.stage;
+}
+// strict=true のとき、条件を満たさなければ null を返す（複数候補の判定用）
+function resolveNextStageOne(val, strict) {
   const s = String(val).trim();
+  const NO = strict ? null : gameState.stage;
+  // ★追加：快楽の条件  pl 50 B3（50以上なら B3）／ pl<20 B1 ／ pl>=30 / pl<=10 / pl>40。満たさなければ現在のステージのまま
+  // ★追加：敵HPの条件  hp 0 WIN（HPが0以下なら WIN）／ hp<=30 X ／ hp>50 Y。HPのない敵では満たさない
+  const hm = s.match(/^hp\s*(>=|<=|>|<)?\s*(\d+(?:\.\d+)?)\s+(.+)$/i);
+  if (hm) {
+    const op = hm[1] || '<=', n = parseFloat(hm[2]), v = gameState.enemyHp;
+    if (v == null) return NO;
+    const ok = op === '>=' ? v >= n : op === '<=' ? v <= n : op === '>' ? v > n : v < n;
+    return ok ? hm[3].trim() : NO;
+  }
+  // ★追加：勝利回数の条件  win 1 B5（この敵に1回以上勝っていれば B5）／ allwin 3 X（全敵の合計）
+  const wm = s.match(/^(all)?win\s*(\d+)\s+(.+)$/i);
+  if (wm) {
+    const id = window.lib?.state?.currentEnemy?.name;
+    const wins = gameState.winsByEnemy || {};
+    const cnt = wm[1] ? Object.values(wins).reduce((a, b) => a + b, 0) : (wins[id] || 0);
+    return cnt >= parseInt(wm[2], 10) ? wm[3].trim() : NO;
+  }
+  const pm = s.match(/^pl\s*(>=|<=|>|<)?\s*(\d+(?:\.\d+)?)\s+(.+)$/i);
+  if (pm) {
+    const op = pm[1] || '>=', n = parseFloat(pm[2]), v = gameState.pleasure;
+    const ok = op === '>=' ? v >= n : op === '<=' ? v <= n : op === '>' ? v > n : v < n;
+    return ok ? pm[3].trim() : NO;
+  }
   const m = s.match(/^(?:(all)?def\s*(\d+))\s+(.+)$/);
   if (!m) return s;
   
@@ -3133,7 +3365,7 @@ function resolveNextStage(val) {
     const id = window.lib?.state?.currentEnemy?.name;
     count = (gameState.defeatsByEnemy?.[id]) || list.filter(r => r.enemyId === id).length;
   }
-  return count >= need ? target.trim() : gameState.stage;
+  return count >= need ? target.trim() : NO;
 }
 
 function updateHeroAvatar() {
@@ -3187,7 +3419,8 @@ function showCommands(flag) {
   if (flag) {
     updateCommandUI();
     commandsEl.classList.add("visible");
-    [btn1, btn2, btn3].forEach(b => b.disabled = false);
+    [btn1, btn2, btn3, btnPrev, btnNext].forEach(b => b.disabled = false);
+    syncFreeNav(true);
     
 // ★変更：UIテキスト翻訳があれば優先（WAITタグ専用のテキストも考慮）
 const stageData = gameState.parsedTimeline.stages[gameState.stage] || {};
@@ -3211,7 +3444,8 @@ const guideText = ui['COMMAND_GUIDE'] || getCommandGuideText();
     else temptationPopup.classList.remove("visible");
   } else {
     commandsEl.classList.remove("visible");
-    [btn1, btn2, btn3].forEach(b => b.disabled = true);
+    [btn1, btn2, btn3, btnPrev, btnNext].forEach(b => b.disabled = true);
+    syncFreeNav(false);
     temptationPopup.classList.remove("visible");
   }
 }
@@ -3223,11 +3457,15 @@ function playEventVideo(eventData, eventName, onComplete = null) {
     return;
   }
   
+  // ★WAIT に書いた freeplay: はステージに入った時点で有効にする
+  if (eventName === 'WAIT' && eventData.freeplay !== undefined) applyFreePlayStr(eventData.freeplay);
+
   // ★追加：recapPlay があれば動画スキップして回想を自動連続再生
   // （video: も併記されている場合、その動画を先に再生してから回想再生）
   const recapPlayStr = eventData.recapPlay;
   
   const sessionId = ++gameState.playSessionId;
+  gameState.curEvName = eventName;   // いま流れているイベント名（WAIT のループ中に HP が0になったか判定する用）
   const actions = eventData.actions || [];
   
   if (actions.length === 0) {
@@ -3272,6 +3510,10 @@ if (actionIndex >= actions.length) {
     const currentAction = actions[actionIndex];
     actionIndex++;
 
+    if (currentAction.damage !== undefined && !(currentAction.evideo && /(?:^|\s)h[\d.]+(?=\s|$)/i.test(currentAction.evideo))) applyDamage(parseFloat(currentAction.damage));   // ★追加：攻撃（ダメージ）。evideo に ヒット指定があれば、当たる瞬間に反映
+    runPendingFade();   // ★追加：前の動画の fade: が残っていれば、この動画の頭で幕を出して消し始める
+    if (currentAction.fade !== undefined) gameState.pendingFade = parseFade(currentAction.fade);   // この動画が終わって、次の動画に切り替わるときに使う
+
     if (currentAction.pleasureVal !== undefined) {
       const pType = currentAction.pleasureType || 'add';
       const pVal = currentAction.pleasureVal;
@@ -3292,13 +3534,20 @@ if (actionIndex >= actions.length) {
 if (currentAction.nextStage !== undefined) {
   // ★変更：敗北中は defN 形式の敗北回数ジャンプを無視する
   const nsRaw = String(currentAction.nextStage).trim();
-  const isDefJump = /^(?:(?:all)?def\s*\d+)\s+/i.test(nsRaw);
+  const isDefJump = nsRaw.split(NS_SPLIT).some(x => /^(?:(?:all)?def\s*\d+)\s+/i.test(x.trim()));
   
   if (!(gameState.battleEnded && isDefJump)) {
     gameState.stage = resolveNextStage(currentAction.nextStage);
+    // ★誘惑ステージに入ったら、この戦闘中の敗北は履歴に残さない
+    if (String(gameState.stage).trim() === 'yuwaku') { gameState.noDefeatRecord = true; if (gameState.enemyHp != null && gameState.enemyHp > 0) ehpClear(); }   // 開始選択から直接 yuwaku へ入ったとき、満タンのHPバーを消す
   }
 }
 
+
+if (currentAction.freeplay !== undefined) {
+  applyFreePlayStr(currentAction.freeplay);
+}
+if (currentAction.hp !== undefined && /^off$/i.test(String(currentAction.hp).trim()) && gameState.enemyHp != null) ehpClear();   // hp: off
 
 // ★ goto 処理
 if (currentAction.goto === 'library') {
@@ -3321,7 +3570,8 @@ if (currentAction.ui !== undefined) {
   const uiElements = [
     'bottomHUD', 'heroAvatarWrap', 'mainGaugeContainer',
     'commands', 'nextAttackNotice', 'attackTimer',
-    'damageContainer', 'serifArea', 'heroSerifArea', 'temptationPopup'
+    'damageContainer', 'serifArea', 'heroSerifArea', 'temptationPopup',
+    'enemyHp'
   ];
   
   // 「all_hide」か「hide」だけの時は全部消す
@@ -3355,6 +3605,10 @@ if (currentAction.ui !== undefined) {
     }
   });
   
+  // ★追加：UIを全部隠す／コマンドだけの間は、触る・回復も使えない（個別に隠したときは、その部品の機能だけ止まる）
+  if (isAllHide || isCommandOnly) gameState.uiTouchOff = true;
+  else if (isAllShow) gameState.uiTouchOff = false;
+
   // ★追加：command_only のときは .visible を明示付与
   if (isCommandOnly) {
     showCommands(true);
@@ -3377,7 +3631,13 @@ const sfx = currentAction.sfxCount !== undefined ? currentAction.sfxCount : (act
     }
 
     handleEventSerifs(currentAction);
+    touchSet(currentAction.touch);
     startContinuousShake(currentAction.shake || 0);
+    if (eventName === 'WAIT' && gameState.pendingEfx) { const pe = gameState.pendingEfx; gameState.pendingEfx = null; playEvideo(pe.val, pe.action, sessionId); }   // wait 指定の演出：WAIT の動画が始まった瞬間に出す
+    if (currentAction.evideo) {
+      if (/(?:^|\s)wait(?=\s|$)/i.test(currentAction.evideo) && eventName !== 'WAIT') { dropPendingEfx(); gameState.pendingEfx = { val: currentAction.evideo, action: currentAction }; }   // 攻撃動画などの後に出すため予約
+      else playEvideo(currentAction.evideo, currentAction, sessionId);   // ★追加：重ねる演出
+    }
 
     const targetSpeed = currentAction.speed || 1.0;
     const holdDuration = (currentAction.holdSec || 0) * 1000;
@@ -3620,7 +3880,22 @@ function drawVideo(){
 }
 requestAnimationFrame(drawVideo);
 
+// WAIT のループ中に HP が0になったとき、再生中の演出（evideo）が終わるのを待ってから WIN: へ飛ぶ
+function winAfterEfx() {
+  if (gameState.battleEnded) return;
+  if (efxList.length) { setTimeout(winAfterEfx, 100); return; }
+  if (gameState.curEvName === 'WAIT' && !(tBlk && T)) playEventVideo(getWaitEvent(), 'WAIT');
+}
 function getWaitEvent() {
+  // HPが0なら、今の動画（攻撃・触る・回復）が終わって WAIT に戻るこのとき、WIN: ブロックを流す（HPはここで外れる）
+  const tl = gameState.parsedTimeline;
+  if (tl && tl.WIN && tl.WIN.actions && tl.WIN.actions.length && gameState.enemyHp != null && gameState.enemyHp <= 0
+      && !gameState.battleEnded && !isEndingSequence && !gameState.isRecapPlayback) {
+    ehpClear();   // HPバー・攻撃判定・「満タンにならない」処理をここで止める（元の動きに戻る）
+    gameState.pleasure = 0; updatePleasure();
+    setTimeout(() => runCommand(tl.WIN, 'WIN'), 0);
+    return null;
+  }
   const stageData = gameState.parsedTimeline.stages[gameState.stage] || {};
   return stageData.WAIT || null;
 }
@@ -3630,7 +3905,9 @@ function getEnemyAttackEvent() {
 }
 
 function updatePleasure(){
-  const v = Math.min(CONFIG.MAX_PLEASURE, Math.max(0, gameState.pleasure));
+  // ★追加：敵のHPが0のあいだは、快楽が満タンにならない（相打ちは勝ち優先）
+  const cap = (gameState.enemyHp != null && gameState.enemyHp <= 0) ? CONFIG.MAX_PLEASURE - 1 : CONFIG.MAX_PLEASURE;
+  const v = Math.min(cap, Math.max(0, gameState.pleasure));
   gameState.pleasure = v;
   const sanityRatio = Math.max(0, Math.min(1, (CONFIG.MAX_PLEASURE - v) / CONFIG.MAX_PLEASURE));
   const sanityPct = Math.floor(sanityRatio * 100);
@@ -3724,13 +4001,13 @@ function startPassive(){
     if(Date.now()<gameState.guardUntil) return;
     gameState.pleasure+=CONFIG.PASSIVE_AMOUNT;
     updatePleasure();
-    if(gameState.pleasure>=CONFIG.MAX_PLEASURE && !gameState.battleEnded) defeat();
+    if(isFull() && !gameState.battleEnded) defeat();
   },CONFIG.PASSIVE_INTERVAL);
 }
 
 function scheduleEnemyAttack() {
   // ★追加：pleasureが100なら敗北を優先
-  if (gameState.pleasure >= CONFIG.MAX_PLEASURE && !gameState.battleEnded) {
+  if (isFull() && !gameState.battleEnded) {
     defeat();
     return;
   }
@@ -3764,6 +4041,7 @@ function scheduleEnemyAttack() {
 
 function enemyAttack(){
   if(!gameState.battleStarted) return;
+  if(tBlk&&T){gameState.enemyTimer=setTimeout(enemyAttack,300);return;}   // 触っている間は TOUCH を優先（敵の攻撃は待つ）
   showCommands(false);
   const attackEvent = getEnemyAttackEvent();
   if (!attackEvent) {
@@ -3772,7 +4050,7 @@ function enemyAttack(){
     return;
   }
   playEventVideo(attackEvent, 'ENEMY_ATTACK', () => {
-    if (gameState.pleasure >= CONFIG.MAX_PLEASURE && !gameState.battleEnded) { defeat(); return; }
+    if (isFull() && !gameState.battleEnded) { defeat(); return; }
     playEventVideo(getWaitEvent(), 'WAIT');
     scheduleEnemyAttack();
   });
@@ -3780,6 +4058,8 @@ function enemyAttack(){
 
 // ★変更：コマンド実行の共通処理（BUTTON1〜3 と CLOSE で共用）
 function runCommand(evData, name) {
+  dropPendingEfx();
+  touchSet(null,true);
   gameState.playSessionId++;
   video.pause();
   video.onended = null;
@@ -3793,19 +4073,169 @@ function runCommand(evData, name) {
   attackTimerBox.style.display = "none"; setCrisisMode(false);
 
   playEventVideo(evData, name, () => {
-    if (gameState.pleasure >= CONFIG.MAX_PLEASURE && !gameState.battleEnded) { defeat(); return; }
+    if (isFull() && !gameState.battleEnded) { defeat(); return; }
     playEventVideo(getWaitEvent(), 'WAIT');
     scheduleEnemyAttack();
   });
 }
 
+// ★追加：触って自動でボタンが押された（btn: の条件を満たした）ときだけ viaTouch を立てる
+function pressByTouch(b){ gameState.viaTouch = true; try { handleButtonClick(b); } finally { gameState.viaTouch = false; } }
+// ★追加：動きごとの only: button（コマンドで押したときだけ）／ only: touch（触って移ったときだけ）
+function onlyFilter(ev){
+  if (!ev || !ev.actions || !ev.actions.some(a => a.only)) return ev;
+  const via = !!gameState.viaTouch;
+  return { ...ev, actions: ev.actions.filter(a => { const o = String(a.only || '').trim().toLowerCase(); return !((o === 'button' && via) || (o === 'touch' && !via)); }) };
+}
 function handleButtonClick(btnId) {
+  if(tBlk&&T)return;   // 触っている間はボタンも待つ（指を離せば押せる）
   const btnName = `BUTTON${btnId}`;
   const stageData = gameState.parsedTimeline.stages[gameState.stage];
   if (!stageData) return;
   const btnData = stageData[btnName];
+  const remain = gameState.nextAttackTime ? Math.max(0, (gameState.nextAttackTime - Date.now()) / 1000) : null;   // 押した瞬間の、敵の攻撃までの残り秒（runCommand がカウントを消す前に測る）
+  // ★追加：選択画面（hit: off を書いたステージ。誘惑 yuwaku と 1別〜 は自動）では、敵のHPが残っていても攻撃判定にしない
+  const noHit = stageData.HIT_OFF === true || String(gameState.stage).trim() === 'yuwaku' || /^1別/.test(String(gameState.stage).trim());
+  const hit = (!noHit && gameState.enemyHp != null && gameState.enemyHp > 0) ? pickHit(btnId, stageData, remain) : null;   // HPが0（勝利後）のあいだは _HIT を使わず、書いてあるボタンをそのまま流す
+  //   // ★追加：攻撃判定（hp: のある敵だけ）
+  const alive = !noHit && gameState.enemyHp != null && gameState.enemyHp > 0;   // 失敗表示も、_HIT と同じく敵HPが残っているときだけ（勝利後は出さない）
+  if (hit && Math.random() < hitRate()) {
+    runCommand(hit, btnName + '_HIT');   // 成功：_HIT を再生。失敗：下の今の BUTTON をそのまま再生
+    if (alive && /^on$/i.test(String(hit.miss || '').trim())) showMiss(pickMiss(stageData));   // _HIT に miss: on があれば、成功の窓外などでも失敗表示を重ねる
+    return;
+  }
   if (!btnData) return;
-  runCommand(btnData, btnName);
+  runCommand(onlyFilter(btnData), btnName);
+  if (alive) showMiss(pickMiss(stageData));   // 成功の _HIT が選ばれず、通常の BUTTON になった＝失敗。その動画に重ねて出す（再生のタイミングは変えない）
+}
+// ===== miss：失敗表示 =====
+// ステージ内の miss: があればそれ、なければ DEFAULT STAGE の。miss: off ならなし
+function pickMiss(stageData) {
+  const tl = gameState.parsedTimeline;
+  const m = (stageData && stageData.MISS) || (tl.defaultStage && tl.defaultStage.MISS) || null;
+  return (m && !m.off) ? m : null;
+}
+function showMiss(m) {
+  if (!m) return;
+  if (m.ev) playEvideo(m.ev, {}, gameState.playSessionId);   // runCommand のあとなので、いま始まった動画と同じセッションに重なる
+  if (m.tag || m.serif || m.serif1) handleEventSerifs({ tag: m.tag, serif: m.serif, serif1: m.serif1 });   // ボタンのセリフより、失敗のセリフを優先
+}
+// ===== evideo：黒を透明にして、今の動画に重ねる演出 =====
+// 書き方  evideo: slash.mp4 0-3 @50,60 x2 h0.4 shake4 wait   （順不同・省略可）
+//   0-3＝動画の範囲(秒) ／ @50,60＝画面に対する位置（%）で演出の中心。省略は 50,50
+//   w200＝画面での幅(px)。省略は横いっぱい ／ x2＝速度 ／ wait＝この動画の後、敵の WAIT 動画が実際に再生された瞬間に出す（攻撃動画→WAIT→演出）
+//   h0.4＝演出を始めてから当たるまでの秒数。その瞬間に、揺れ・ダメージ反映を行う（damage: が同じ動画にあるとき）
+//   shake4＝敵の描写エリアが揺れる（1〜6。大きいほど強い）
+const efxLayer = document.createElement('div'); efxLayer.id = 'efxLayer'; screenElem.appendChild(efxLayer);
+const EFX_W = 300;   // 処理する解像度（幅）。重いときは小さくする
+const efxList = [];
+let efxRun = false, efxLast = 0;
+function parseEvideo(v) {
+  let t = String(v).trim().replace(/^file:\s*/i, '');   // file: は付けても付けなくてもよい
+  const o = { x: 50, y: 50, size: 0, speed: 1, hit: null, shake: 0, wait: false, a: null, b: null, name: '' };   // size 0＝横いっぱい
+  const take = (re, fn) => { const m = t.match(re); if (m) { fn(m); t = t.replace(re, ' '); } };
+  take(/(?:^|\s)wait(?=\s|$)/i, () => o.wait = true);
+  take(/(?:^|\s)shake(\d+)(?=\s|$)/i, m => o.shake = +m[1]);
+  take(/(?:^|\s)h([\d.]+)(?=\s|$)/i, m => o.hit = parseFloat(m[1]));
+  take(/(?:^|\s)x([\d.]+)(?=\s|$)/i, m => o.speed = parseFloat(m[1]));
+  take(/(?:^|\s)w([\d.]+)(?=\s|$)/i, m => o.size = parseFloat(m[1]));
+  take(/(?:^|\s)@\s*(-?[\d.]+)\s*[,，]\s*(-?[\d.]+)(?=\s|$)/, m => { o.x = parseFloat(m[1]); o.y = parseFloat(m[2]); });
+  take(/(?:^|\s)([\d.]+)-([\d.]+)(?=\s|$)/, m => { o.a = parseFloat(m[1]); o.b = parseFloat(m[2]); });
+  o.name = t.trim().split(/\s+/)[0] || '';
+  return o;
+}
+// evideo に h（ヒット）指定があるか
+// 予約したまま WAIT に行かなかった演出は捨てる（ダメージだけは反映する）
+function dropPendingEfx() {
+  const pe = gameState.pendingEfx; gameState.pendingEfx = null;
+  if (pe && evHasHit(pe.val) && pe.action.damage !== undefined && !gameState.battleEnded) applyDamage(parseFloat(pe.action.damage));
+}
+function evHasHit(s) { return !!s && /(?:^|\s)h[\d.]+(?=\s|$)/i.test(String(s)); }
+function hitShake(level, whole) {
+  const n = Math.min(3, Math.max(1, Math.ceil(level / 2)));
+  const els = whole ? [gameElem] : [canvas, imageDisplay];
+  els.forEach(el => {
+    el.classList.remove('hit-shake-1', 'hit-shake-2', 'hit-shake-3'); void el.offsetWidth;
+    el.classList.add('hit-shake-' + n);
+    setTimeout(() => el.classList.remove('hit-shake-' + n), 360);
+  });
+}
+function playEvideo(val, action, sid) {
+  const o = parseEvideo(val);
+  const url = (gameState.videoURLs && gameState.videoURLs[o.name]) || TFX_DIR + o.name;
+  const hasHit = o.hit !== null;
+  const e = { sid, done: false, fired: false };
+  const fire = () => {
+    if (e.fired) return; e.fired = true;
+    if (o.shake > 0) hitShake(o.shake, false);
+    if (hasHit && action.damage !== undefined && sid === gameState.playSessionId) applyDamage(parseFloat(action.damage));
+  };
+  const kill = () => {
+    if (e.done) return; e.done = true; fire();
+    try { e.v.pause(); } catch (_) {}
+    e.v.remove(); e.c.remove();
+    const i = efxList.indexOf(e); if (i >= 0) efxList.splice(i, 1);
+  };
+  const v = document.createElement('video');
+  v.muted = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = url;
+  const c = document.createElement('canvas'); c.width = EFX_W; c.height = EFX_W;
+  c.style.cssText = 'left:' + o.x + '%;top:' + o.y + '%;width:' + (o.size ? o.size + 'px' : '100%') + ';';
+  e.v = v; e.c = c; e.o = o; e.cx = c.getContext('2d', { willReadFrequently: true }); e.kill = kill;
+  v.addEventListener('loadedmetadata', () => {
+    if (v.videoWidth) c.height = Math.round(EFX_W * v.videoHeight / v.videoWidth);
+    if (o.a !== null) { try { v.currentTime = o.a; } catch (_) {} }
+    v.playbackRate = o.speed;
+  });
+  v.addEventListener('ended', kill);
+  v.addEventListener('error', kill);
+  efxLayer.append(v, c); efxList.push(e);
+  v.play().then(() => { setTimeout(fire, (o.hit || 0) * 1000 / (o.speed || 1)); }).catch(kill);
+  if (!efxRun) { efxRun = true; requestAnimationFrame(efxTick); }
+}
+function efxTick(n) {
+  for (const e of efxList.slice()) {
+    if (e.sid !== gameState.playSessionId || gameState.battleEnded) { e.kill(); continue; }
+    const v = e.v;
+    if (e.o.b !== null && v.currentTime >= e.o.b) { e.kill(); continue; }
+    if (v.readyState < 2 || n - efxLast < 33) continue;
+    const c = e.c, cx = e.cx;
+    cx.drawImage(v, 0, 0, c.width, c.height);
+    const im = cx.getImageData(0, 0, c.width, c.height), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const m = Math.max(d[i], d[i + 1], d[i + 2]);
+      if (m < 10) { d[i + 3] = 0; continue; }
+      const f = 255 / m; d[i] = Math.min(255, d[i] * f); d[i + 1] = Math.min(255, d[i + 1] * f); d[i + 2] = Math.min(255, d[i + 2] * f); d[i + 3] = m;
+    }
+    cx.putImageData(im, 0, 0);
+  }
+  if (n - efxLast >= 33) efxLast = n;
+  if (efxList.length) requestAnimationFrame(efxTick); else efxRun = false;
+}
+// 攻撃判定：ステージ内の BUTTONn_HIT が優先、なければ DEFAULT STAGE の。段階は「いまのゲージ%以上で、いちばん小さい数字」。数字なしは最後の受け皿
+function pickHit(n, stageData, remain) {
+  const tl = gameState.parsedTimeline, pct = gameState.pleasure / CONFIG.MAX_PLEASURE * 100;
+  const find = st => {
+    if (!st) return null;
+    let best = null, bk = null;
+    for (const k of Object.keys(st)) {
+      const m = k.match(new RegExp('^BUTTON' + n + '_HIT(?:_(\\d+))?(?:~\\d+)?$'));
+      if (!m) continue;
+      const lim = m[1] === undefined ? Infinity : parseInt(m[1], 10);
+      if (pct > lim) continue;
+      const tm = st[k].timer;   // timer: a-b ＝ 残り秒の窓。カウントが無い（remain==null）ときは窓つきは候補外
+      if (tm && !(remain != null && remain >= tm[0] && remain <= tm[1])) continue;
+      const key = [tm ? 0 : 1, tm ? tm[1] - tm[0] : 0, lim];   // 窓つきを優先 → 窓が狭い → 制限値が小さい
+      if (!bk || key[0] < bk[0] || (key[0] === bk[0] && (key[1] < bk[1] || (key[1] === bk[1] && key[2] < bk[2])))) { best = st[k]; bk = key; }
+    }
+    return best;
+  };
+  return find(stageData) || find(tl.defaultStage);
+}
+// 成功率 = 1 − 0.12×(深さ−1) − 0.5×快楽の割合（下限10%）。深さ＝ステージ名の先頭の数字（なければ1）
+const HC = { depth: .12, pleasure: .5, min: .1 };   // 成功率の調整
+function hitRate() {
+  const m = String(gameState.stage).match(/^(\d+)/), d = m ? Math.max(1, parseInt(m[1], 10)) : 1;
+  return Math.max(HC.min, 1 - HC.depth * (d - 1) - HC.pleasure * gameState.pleasure / CONFIG.MAX_PLEASURE);
 }
 
 // ★追加：右上ボタンの表示切替（close 状態 ⇔ 通常の「← 戻る」）
@@ -3828,6 +4258,456 @@ function triggerClose() {
 btn1.onclick = () => handleButtonClick(1);
 btn2.onclick = () => handleButtonClick(2);
 btn3.onclick = () => handleButtonClick(3);
+btnPrev.onclick = () => freeMove(-1);
+btnNext.onclick = () => freeMove(1);
+
+// ★フリープレイ：ゲージが100でも敗北しない（敗北判定は isFull() を通る）
+function isFull() { return gameState.pleasure >= CONFIG.MAX_PLEASURE && !gameState.freePlay; }
+function syncFreeNav(show) { freeNav.style.display = (show && gameState.freePlay) ? 'flex' : 'none'; }
+// 書式: freeplay: on 1,2,3,4,1別5 ／ freeplay: off
+function applyFreePlayStr(v) {
+  const fm = String(v).trim().match(/^(on|off)\s*(.*)$/i);
+  const fOn = !!fm && fm[1].toLowerCase() === 'on';
+  const fList = fm && fm[2] ? fm[2].split(/[,，、]/).map(x => x.trim()).filter(Boolean) : null;
+  setFreePlay(fOn, fList);
+}
+function setFreePlay(on, list) {
+  gameState.freePlay = !!on;
+  if (on && gameState.enemyHp != null) ehpClear();   // 開始選択などから直接フリープレイに入ったとき：満タンのHPバーと攻撃判定を外す（勝利後に入ったときと同じ状態にする）
+  gameState.freeStages = (on && list && list.length) ? list : null;
+  syncFreeNav(commandsEl.classList.contains("visible"));
+}
+// ◀ ▶ ：freeplay: on の後ろに書いたステージ（省略時は数字だけのステージ）を前後に移動
+function freeMove(d) {
+  if (!gameState.freePlay || !gameState.battleStarted || gameState.battleEnded) return;
+  const all = gameState.parsedTimeline.stages;
+  const ks = gameState.freeStages
+    ? gameState.freeStages.filter(k => all[k])   // 指定した順番。存在しないステージ名は除外
+    : Object.keys(all).filter(k => /^\d+$/.test(k)).sort((a, b) => a - b);
+  if (!ks.length) return;
+  let i = ks.indexOf(String(gameState.stage));
+  if (i < 0) { i = 0; d = 0; }
+  gameState.stage = ks[Math.max(0, Math.min(ks.length - 1, i + d))];
+  playEventVideo(getWaitEvent(), 'WAIT');
+  updateCommandUI();
+}
+
+// ===== touch（誘惑タッチ）：touch: tmp b3 50 =====
+const TC={rate:9,tier:[1.4,2.8],mul:[1,1.35,1.8],spark:[95,62,38],heart:[420,270,160],ono:[950,720,520]};
+const TC_DEF={CALL:['触って…♡','もっと…','いいよ…♡'],SFX1:['すり…','そっ…','ふわっ♡'],SFX2:['ぬるっ♡','ぞくっ','びくんっ'],SFX3:['ぞくぞくっ♡','あっ♡♡','だめ…っ','びくびくっ♡']};
+let touchSpec=null,T=null,tLast=0,B=null,tBlk=null;
+const tFx=document.createElement('div');tFx.id='touchFx';
+const tCore=document.createElement('div');tCore.className='t-core';
+const tOno=document.createElement('div');tOno.className='t-ono';
+tFx.append(tCore,tOno);screenElem.appendChild(tFx);
+// 光・スパークの動画（段階1〜3）。黒を透明に変換して重ねる（iPhoneはvideoの合成が効かないため）
+// 動画の置き場所は TFX_DIR。TFX_ON=false にすると従来のCSS版
+const TFX_ON=true,TFX_DIR='assets/';
+const TFX_NAMES=['touch_fx1.mp4','touch_fx2.mp4','touch_fx3.mp4'],TFX_VID=TFX_ON?TFX_NAMES:null;
+// 敵フォルダに同名のmp4があればそれを使い、なければ TFX_DIR のものを使う（敵ごとに切り替わる）
+function tfxSrc(name){return(gameState.videoURLs&&gameState.videoURLs[name])||TFX_DIR+name;}
+let tVid=null,tVidAll=null,tCur=null,tCvLast=0;
+const tCv=document.createElement('canvas');tCv.className='t-vid';tCv.width=176;tCv.height=304;
+const tCx=tCv.getContext('2d',{willReadFrequently:true});
+if(TFX_VID){
+  tFx.appendChild(tCv);
+  tVid=tVidAll=TFX_VID.map(name=>{const v=document.createElement('video');v.className='t-src';v.dataset.n=name;v.dataset.s=tfxSrc(name);v.src=v.dataset.s;v.muted=true;v.loop=true;v.setAttribute('playsinline','');v.preload='auto';v.addEventListener('error',()=>{v.dataset.bad='1';tfxCheck();});v.addEventListener('loadeddata',()=>{delete v.dataset.bad;tfxCheck();});tFx.appendChild(v);return v;});
+}
+// 3本のうち1本でも読めなければ、従来のCSS版に戻す（敵が替わって読めるようになれば復帰する）
+function tfxCheck(){if(!tVidAll)return;const bad=tVidAll.some(v=>v.dataset.bad);tVid=bad?null:tVidAll;tCv.style.display=bad?'none':'';if(bad)tCore.style.visibility='visible';}
+function vidShow(tier){if(!tVid)return;tVid.forEach((v,i)=>{if(i===tier-1){tCur=v;try{v.currentTime=0;}catch(_){}v.play().catch(()=>{});}else v.pause();});tCv.classList.add('on');}
+function vidHide(){if(!tVid)return;tCur=null;tCv.classList.remove('on');tVid.forEach(v=>v.pause());}
+function vidFrame(n,x,y){
+  tCv.style.left=x+'px';tCv.style.top=y+'px';
+  if(!tCur||tCur.readyState<2||n-tCvLast<33)return;tCvLast=n;
+  tCx.drawImage(tCur,0,0,176,304);
+  const im=tCx.getImageData(0,0,176,304),d=im.data;
+  for(let i=0;i<d.length;i+=4){const m=Math.max(d[i],d[i+1],d[i+2]);if(m<10){d[i+3]=0;continue;}const f=255/m;d[i]=Math.min(255,d[i]*f);d[i+1]=Math.min(255,d[i+1]*f);d[i+2]=Math.min(255,d[i+2]*f);d[i+3]=m;}
+  tCx.putImageData(im,0,0);
+}
+function parseTouch(v){
+  if(!v)return null;
+  const p=String(v).trim().split(/\s+/),type={tmp:'tmp','誘惑':'tmp',bnd:'bnd','拘束':'bnd'}[p[0].toLowerCase()];
+  if(!type)return null;
+  let btn=0,at=type==='bnd'?4:50;
+  p.slice(1).forEach(x=>{const m=x.match(/^(?:b|ボタン)([1-3])$/i);if(m)btn=+m[1];else if(/^\d+$/.test(x))at=+x;});
+  return{type,btn,at};
+}
+// 先頭に btn: を書いた敵は、どの動画でも触る・回復が使える。書いていない敵は従来どおり（touch: tmp… か TOUCH ブロックがあるときだけ）
+// btn: +20 3 → 触り始めから快楽が20上がったらボタン3。+N のみ／ボタンのみでも可（どちらも省略した場合は有効化のみ）
+function parseBtn(v){
+  const p=String(v).trim().split(/\s+/);let add=0,b=0;
+  p.forEach(x=>{const m=x.match(/^\+(\d+(?:\.\d+)?)$/);if(m)add=+m[1];else if(/^[1-3]$/.test(x))b=+x;});
+  return{add,btn:b};
+}
+function btnSpec(){const tl=gameState.parsedTimeline,te=tBlkEv();return(te&&te.btn!==undefined?parseBtn(te.btn):null)||(tl&&tl.btn)||null;}   // TOUCH ブロックの btn: が優先
+function touchAuto(){const tl=gameState.parsedTimeline;if(!tl||!gameState.battleStarted||gameState.battleEnded)return false;return tl.touch?tl.touch==='on':!!tl.btn;}   // 先頭の touch: on/off が最優先。なければ先頭に btn: がある敵だけ
+function cmdPlaying(){return /^(BUTTON\d|CLOSE|WIN)/.test(gameState.curEvName||'');}   // ボタン操作（BUTTON1〜3・_HIT・CLOSE・WIN）の動画の再生中は、自動では触れない。touch: tmp / bnd の明示指定は有効。次の WAIT で解除
+function touchSet(v,quiet){
+  tfxSync();
+  if(v!==undefined&&v!==null&&/^\s*on\s*$/i.test(String(v)))v='tmp b0 999';   // touch: on（hp: なしの敵でも触れるようにする）。touch: off で、その動画だけ無効
+  if(v===undefined&&!quiet&&!cmdPlaying()&&(tBlkOn()||touchAuto()))v='tmp b0 999';   // TOUCHブロックのあるステージ／hp: のある敵は、どの動画でも触れる（強制発動なし）
+  if(gameState.uiTouchOff&&!quiet)v=null;                              // ui: hide の間は触れない
+  if(B&&!B.done){if(quiet){B.done=true;bndOff();}else bndEnd(false);}   // 動画が終わった=時間切れ
+  touchSpec=parseTouch(v);
+  if(!touchSpec){endTouch();endRecover();}
+  B=null;if(touchSpec&&touchSpec.type==='bnd')bndStart();
+  screenElem.classList.toggle('touch-on',!!touchSpec);
+}
+function tPick(k){const a=gameState.sfxTexts?.touch?.['TOUCH_'+k]||TC_DEF[k];return a[Math.floor(Math.random()*a.length)];}
+function tAdd(el,ms){tFx.appendChild(el);setTimeout(()=>el.remove(),ms);}
+function tPos(e){const r=screenElem.getBoundingClientRect(),k=r.width/screenElem.offsetWidth||1;return[(e.clientX-r.left)/k,(e.clientY-r.top)/k];}
+function tOnoShow(tier){
+  tOno.textContent=Math.random()<.35?tPick('CALL'):tPick('SFX'+tier);
+  tOno.style.fontSize=(15+tier*3)+'px';
+  tOno.style.left=Math.max(70,Math.min(screenElem.offsetWidth-70,T.x))+'px';tOno.style.top=Math.max(30,T.y-54)+'px';
+  tOno.classList.remove('on');void tOno.offsetWidth;tOno.classList.add('on');
+}
+function tSpark(){
+  if(tVid)return;
+  const tier=T.tier;
+  for(let i=0;i<(tier===1?1:2);i++){
+    const a=Math.random()*6.283,d=22+Math.random()*14,len=20+Math.random()*(8+tier*6);
+    let pts='0,9';for(let j=1;j<4;j++)pts+=` ${(len/4*j).toFixed(1)},${(9+Math.random()*12-6).toFixed(1)}`;pts+=` ${len.toFixed(1)},9`;
+    const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','t-bolt');s.setAttribute('width',len);s.setAttribute('height',18);
+    s.style.cssText=`left:${T.x+Math.cos(a)*d}px;top:${T.y+Math.sin(a)*d-9}px;transform-origin:0 50%;transform:rotate(${a}rad)`;
+    s.innerHTML=`<polyline points="${pts}"/>`;tAdd(s,150);
+  }
+  for(let j=0;j<1+tier;j++){
+    const a=Math.random()*6.283,e=document.createElement('div'),f=16+Math.random()*(14+tier*6);e.className='t-ember';
+    e.style.cssText=`left:${T.x+Math.cos(a)*26}px;top:${T.y+Math.sin(a)*26}px;--dx:${Math.cos(a)*f}px;--dy:${Math.sin(a)*f}px`;tAdd(e,340);
+  }
+}
+function tHeart(){
+  const h=document.createElement('div');h.className='t-heart';h.textContent=T.tier===3&&Math.random()<.5?'♥':'♡';
+  h.style.cssText=`left:${T.x+Math.random()*48-24}px;top:${T.y-8}px;font-size:${20+T.tier*6}px`;tAdd(h,1000);
+}
+function endTouch(){tBlk=null;if(!T)return;T=null;vidHide();tCore.className='t-core';tOno.classList.remove('on');}
+// ===== TOUCHブロック：触ると、そのステージの TOUCH の動画が流れる =====
+//   STAGE 1 / TOUCH / video: 0-5 / nextStage: pl 50 B3
+// 触っている間は、最後の動画まで流して、また頭から繰り返す。1周ごとに nextStage を判定し、
+// 条件を満たして別ステージになれば、そのステージの WAIT へ（TOUCH があれば続けて触れる）。指を離すと WAIT に戻る。
+function tBlkEv(){const sd=gameState.parsedTimeline&&gameState.parsedTimeline.stages&&gameState.parsedTimeline.stages[gameState.stage];return(sd&&sd.TOUCH)||null;}
+function tBlkOn(){return !!gameState.battleStarted&&!gameState.battleEnded&&!!tBlkEv();}
+function tBlkBack(){
+  if(gameState.battleEnded||isFull())return;
+  playEventVideo(getWaitEvent(),'WAIT');
+  // 攻撃・ボタンの動画の最中に触って中断すると、その動画の終わりで行うはずだった「次の攻撃の予約」が失われる。
+  // 指を離して WAIT に戻るとき、カウントダウンが動いていなければ、ここで予約し直す
+  if(!gameState.nextAttackTime||!gameState.attackTimerInterval)scheduleEnemyAttack();
+}
+function tBlkLeave(ns){tBlk=null;gameState.stage=ns;if(T&&tBlkOn())tBlkStart();else{endTouch();tBlkBack();}}
+// 動画のない TOUCH の中身（セリフ・evideo・damage・pleasure）だけを出す。動画は触らない
+function tLite(ev){
+  const sid=gameState.playSessionId;
+  (ev.actions||[]).forEach(a=>{
+    if(a.damage!==undefined&&!evHasHit(a.evideo))applyDamage(parseFloat(a.damage));
+    if(a.pleasureVal!==undefined){
+      if((a.pleasureType||'add')==='set')gameState.pleasure=a.pleasureVal;else gameState.pleasure+=a.pleasureVal;
+      updatePleasure();
+    }
+    handleEventSerifs(a);
+    if(a.evideo)playEvideo(a.evideo,a,sid);
+  });
+  if(isFull()&&!gameState.battleEnded){touchSet(null);defeat();}
+}
+function tBlkStart(){
+  if(tBlk||!T||!tBlkOn())return;
+  const ev=tBlkEv();let endNext;
+  const acts=(ev.actions||[]).map(a=>{if(a.nextStage!==undefined)endNext=a.nextStage;const c={...a};delete c.nextStage;return c;});   // nextStage は周回の終わりに判定する
+  const evc={...ev,actions:acts};delete evc.nextStage;
+  // 動画のない TOUCH（回復を使うための印）：動画は切り替えない。離したときも WAIT を頭から再生し直さない
+  const me=tBlk={endNext,fast:0,noVid:!acts.some(a=>a.video),played:false};
+  const go=()=>{
+    if(tBlk!==me)return;
+    if(me.endNext!==undefined){const ns=resolveNextStage(me.endNext);if(ns!==gameState.stage){tBlkLeave(ns);return;}}
+    cycle();
+  };
+  const cycle=()=>{
+    if(tBlk!==me)return;
+    if(me.noVid&&me.played){setTimeout(go,400);return;}   // 動画なし：セリフは最初の1回だけ。あとは判定だけ繰り返す
+    me.played=true;
+    if(me.noVid){tLite(evc);setTimeout(go,400);return;}   // 動画のない TOUCH：再生セッションを切り替えない（WAIT の動画とループをそのまま残す）
+    const t0=performance.now();
+    playEventVideo(evc,'TOUCH',()=>{
+      const el=performance.now()-t0;
+      if(!me.noVid&&el<50&&++me.fast>=3)return;            // 動画が読めない場合に、空回りしない
+      el<400?setTimeout(go,400-el):go();
+    });
+  };
+  cycle();
+}
+function releaseTouch(){const had=!!tBlk&&!tBlk.noVid;endTouch();if(had)tBlkBack();}   // 指を離した：TOUCH中なら WAIT に戻す
+function touchTick(n){
+  if(!T)return;
+  if(tVid)vidFrame(n,T.x,T.y);
+  const dt=Math.min(.05,(n-tLast)/1000),held=(n-T.t0)/1000,tier=held>=TC.tier[1]?3:held>=TC.tier[0]?2:1;tLast=n;
+  if(tier!==T.tier){T.tier=tier;tCore.className='t-core on t'+tier;vidShow(tier);tOnoShow(tier);try{navigator.vibrate&&navigator.vibrate(30);}catch(_){}}
+  gameState.pleasure+=TC.rate*TC.mul[tier-1]*dt;updatePleasure();
+  if(n-T.ls>=TC.spark[tier-1]){T.ls=n;tSpark();}
+  if(n-T.lh>=TC.heart[tier-1]){T.lh=n;tHeart();}
+  if(n-T.lo>=TC.ono[tier-1]){T.lo=n;tOnoShow(tier);}
+  if(isFull()){touchSet(null);if(!gameState.battleEnded)defeat();return;}
+  const bs=btnSpec();
+  if(bs&&bs.btn&&bs.add>0&&gameState.pleasure-T.p0>=bs.add){touchSet(null);pressByTouch(bs.btn);return;}   // btn: +N B
+  if(touchSpec.btn&&gameState.pleasure>=touchSpec.at){const b=touchSpec.btn;touchSet(null);pressByTouch(b);return;}
+  requestAnimationFrame(touchTick);
+}
+screenElem.addEventListener('pointerdown',e=>{
+  if(!touchSpec||touchSpec.type!=='tmp'||T||gameState.battleEnded||e.target.closest('#commands,#heroAvatarWrap,#mainGaugeContainer,#temptationPopup,button'))return;
+  try{screenElem.setPointerCapture(e.pointerId);}catch(_){}
+  const[x,y]=tPos(e);beginTouch(e.pointerId,x,y);
+});
+function beginTouch(id,x,y,forced){
+  const n=performance.now();
+  T={id,x,y,t0:n,ls:0,lh:0,lo:n,tier:1,forced:!!forced,p0:gameState.pleasure};tLast=n;
+  tCore.style.left=x+'px';tCore.style.top=y+'px';tCore.className='t-core on';tCore.style.visibility=tVid?'hidden':'visible';vidShow(1);tOnoShow(1);
+  requestAnimationFrame(touchTick);
+  tBlkStart();
+}
+screenElem.addEventListener('pointermove',e=>{if(!T||e.pointerId!==T.id)return;[T.x,T.y]=tPos(e);tCore.style.left=T.x+'px';tCore.style.top=T.y+'px';});
+['pointerup','pointercancel'].forEach(t=>screenElem.addEventListener(t,e=>{if(T&&e.pointerId===T.id)releaseTouch();}));
+// ===== 回復（アバター長押し）＋吸い寄せ =====
+Object.assign(TC,{recover:20,pullSpeed:.34,pullDecay:.12,pullDmg:18,pullBase:.5});
+Object.assign(TC,{strokePx:36,strokeIdleMs:300});   // 撫で回復：この距離(px)動かすと始まり、指が止まって strokeIdleMs で止まる
+let SK=null;  // pullBase: 押した直後の誘惑動画の濃さ(0〜1)。進行度とともに.95まで濃くなる
+let R=null,pull=0,pLast=0,pRun=false;
+const av=document.getElementById('heroAvatarWrap');
+const tGhost=document.createElement('div');tGhost.className='t-ghost';tGhost.innerHTML='<b>引き寄せ中…離せ！</b>';tFx.appendChild(tGhost);
+// 引き寄せが進むとアバターに重なる誘惑動画（黒を使わない通常の動画）。ファイルがなければ何も出ない
+let tPull=null;
+if(TFX_ON){tPull=document.createElement('video');tPull.className='t-pull';tPull.dataset.s=tfxSrc('touch_pull.mp4');tPull.src=tPull.dataset.s;tPull.muted=true;tPull.loop=true;tPull.setAttribute('playsinline','');tPull.preload='auto';tPull.addEventListener('error',()=>{tPull.style.display='none';});tPull.addEventListener('loadeddata',()=>{tPull.style.display='';});av.appendChild(tPull);}
+// 敵が替わったら、敵フォルダの動画に差し替える（同じ参照先なら何もしない）
+function tfxSync(){
+  if(tVidAll)tVidAll.forEach(v=>{const u=tfxSrc(v.dataset.n);if(v.dataset.s!==u){v.dataset.s=u;delete v.dataset.bad;v.src=u;v.load();}});
+  if(tPull){const u=tfxSrc('touch_pull.mp4');if(tPull.dataset.s!==u){tPull.dataset.s=u;tPull.style.display='';tPull.src=u;tPull.load();}}
+  tfxCheck();
+}
+function endRecover(keepPull){R=null;pull=0;tGhost.className='t-ghost';av.classList.remove('recovering','pulling');vidHide();tCv.style.filter='';if(tPull&&!keepPull){tPull.style.opacity=0;tPull.pause();}}
+// 吸い寄せ完了後も、指がアバターに乗っている間（強制タッチ中）は誘惑動画を出し続ける。終わったら消す
+function pullHold(){
+  if(!tPull)return;tPull.style.opacity=.95;if(tPull.paused)tPull.play().catch(()=>{});
+  (function chk(){if(T&&T.forced){requestAnimationFrame(chk);return;}if(!R){tPull.style.opacity=0;setTimeout(()=>{if(!R&&tPull)tPull.pause();},350);}})();
+}
+// 回復の上限（ゲージ%）。優先順：ステージの gauge: ＞ ステージ名の先頭の数字（1→100 / 2→80 / 3→60 / 4以上→40。アバターの段階と同じ閾値）＞ 先頭の gauge: ＞ 上限なし
+function recoverCap(){
+  const tl=gameState.parsedTimeline||{},sd=(tl.stages&&tl.stages[gameState.stage])||{};
+  if(typeof sd.GAUGE_CAP==='number')return sd.GAUGE_CAP;
+  const m=String(gameState.stage).match(/^\d+/);
+  if(m){const th=CONFIG.STAGE_THRESHOLDS,lv=Math.max(1,Math.min(4,parseInt(m[0],10))),t=[0,th.stage2,th.stage3,th.stage4][lv-1];return 100-t*100;}
+  if(typeof tl.gauge==='number')return tl.gauge;
+  return 100;
+}
+function pullTick(n){
+  const dt=Math.min(.05,(n-pLast)/1000),M=CONFIG.MAX_PLEASURE;pLast=n;
+  if(R&&SK&&n-SK.t>TC.strokeIdleMs)stopStroke();   // 撫でる手が止まったら回復も止まる
+  if(R){const was=gameState.pleasure;gameState.pleasure-=TC.recover*(1-.7*gameState.pleasure/M)*dt;
+    const lo=(100-recoverCap())/100*M;if(gameState.pleasure<lo)gameState.pleasure=Math.min(was,lo);   // 上限より下には回復しない（すでに下なら、そのまま）
+    updatePleasure();pull=Math.min(1,pull+TC.pullSpeed*dt);}
+  else pull=Math.max(0,pull-TC.pullDecay*dt);
+  av.classList.toggle('pulling',pull>=.6);
+  if(tPull){if(R){tPull.style.opacity=TC.pullBase+(.95-TC.pullBase)*pull;if(tPull.paused)tPull.play().catch(()=>{});}else tPull.style.opacity=0;}
+  if(R){
+    const k=screenElem.getBoundingClientRect().width/screenElem.offsetWidth||1,sr=screenElem.getBoundingClientRect(),ar=av.getBoundingClientRect();
+    const sx=(ar.left+ar.width/2-sr.left)/k,sy=(ar.top+ar.height*.45-sr.top)/k,tx=screenElem.offsetWidth*.5,ty=screenElem.offsetHeight*.55,e=Math.pow(pull,1.35);
+    R.gx=sx+(tx-sx)*e+Math.sin(n*.012)*(4+pull*8);R.gy=sy+(ty-sy)*e+Math.cos(n*.015)*(3+pull*6);
+    tGhost.style.left=R.gx+'px';tGhost.style.top=R.gy+'px';
+    tGhost.className='t-ghost '+(tVid?'tagonly':'on')+(pull>=.6?' warn':'');
+    if(tVid){tCv.style.filter='hue-rotate('+(-130*(1-pull)).toFixed(0)+'deg)';vidFrame(n,R.gx,R.gy);}
+    if(pull>=1)return pulledIn();
+  }
+  if(R||pull>0)requestAnimationFrame(pullTick);else pRun=false;
+}
+function pulledIn(){
+  const id=R.id,x=R.gx,y=R.gy;endRecover(true);pRun=false;
+  gameState.pleasure+=TC.pullDmg;updatePleasure();doFlash(false);spawnOno('快楽 +'+TC.pullDmg,1);
+  try{navigator.vibrate&&navigator.vibrate([45,35,65]);}catch(_){}
+  if(isFull()){touchSet(null);if(!gameState.battleEnded)defeat();return;}
+  beginTouch(id,x,y,true);pullHold();
+}
+function startRecover(id){R={id,gx:0,gy:0};av.classList.add('recovering');tGhost.className='t-ghost '+(tVid?'tagonly':'on');vidShow(1);pLast=performance.now();if(!pRun){pRun=true;requestAnimationFrame(pullTick);}}
+function stopStroke(){if(!R)return;R=null;tGhost.className='t-ghost';av.classList.remove('recovering');vidHide();tCv.style.filter='';if(tPull){tPull.style.opacity=0;setTimeout(()=>{if(!R&&tPull)tPull.pause();},350);}}
+// ★回復＝アバターの上を撫でる（長押しではなく、指を動かしている間だけ回復）。タップ・長押しだけでは何も起きない
+av.addEventListener('pointerdown',e=>{
+  if(!touchSpec||touchSpec.type!=='tmp'||R||T||gameState.battleEnded)return;
+  try{av.setPointerCapture(e.pointerId);}catch(_){}
+  SK={id:e.pointerId,x:e.clientX,y:e.clientY,d:0,t:performance.now()};
+});
+av.addEventListener('pointermove',e=>{
+  if(T&&T.forced&&e.pointerId===T.id){[T.x,T.y]=tPos(e);tCore.style.left=T.x+'px';tCore.style.top=T.y+'px';}
+  if(!SK||e.pointerId!==SK.id)return;
+  const d=Math.hypot(e.clientX-SK.x,e.clientY-SK.y);
+  if(d<2)return;
+  const now=performance.now();
+  if(now-SK.t>TC.strokeIdleMs)SK.d=0;
+  SK.x=e.clientX;SK.y=e.clientY;SK.t=now;SK.d+=d;
+  if(!R&&SK.d>=TC.strokePx&&touchSpec&&touchSpec.type==='tmp'&&!T&&!gameState.battleEnded)startRecover(SK.id);
+});
+['pointerup','pointercancel'].forEach(t=>av.addEventListener(t,e=>{
+  if(SK&&e.pointerId===SK.id)SK=null;
+  if(R&&e.pointerId===R.id)stopStroke();
+  if(T&&T.forced&&e.pointerId===T.id)releaseTouch();
+}));
+['contextmenu','selectstart','dragstart'].forEach(t=>screenElem.addEventListener(t,e=>e.preventDefault()));
+// iPhoneのダブルタップ／ピンチ拡大を止める
+document.addEventListener('gesturestart',e=>e.preventDefault());
+// ===== 拘束（touch: bnd b3 4）：左右に振りほどく。動画が終わるまでに間に合わなければ失敗 =====
+Object.assign(TC,{bndPx:60,bndReward:5,bndPenalty:10});
+const bndHint=document.createElement('div');bndHint.className='t-bnd';av.appendChild(bndHint);
+function bndShow(){bndHint.innerHTML='<i>↔</i><span>'+'●'.repeat(B.n)+'○'.repeat(Math.max(0,B.need-B.n))+'</span>';}
+function bndOn(){bndHint.classList.add('on');av.classList.add('binding');}
+function bndOff(){bndHint.classList.remove('on');av.classList.remove('binding');}
+function bndStart(){
+  endTouch();endRecover();
+  B={need:touchSpec.at,btn:touchSpec.btn,n:0,dir:0,done:false,id:null,x0:0};
+  bndShow();bndOn();try{navigator.vibrate&&navigator.vibrate([30,30,30]);}catch(_){}
+}
+function bndEnd(ok){
+  if(!B||B.done)return;B.done=true;const b=B;bndOff();
+  if(ok){
+    gameState.pleasure=Math.max(0,gameState.pleasure-TC.bndReward);updatePleasure();spawnOno('振りほどいた！',1);
+    try{navigator.vibrate&&navigator.vibrate([20,30,20]);}catch(_){}
+  }else{
+    gameState.pleasure+=TC.bndPenalty;updatePleasure();doFlash(false);spawnOno('捕らわれた…',1);
+    setTimeout(()=>{ // いま再生を始めた次の動画に割り込まないよう、少し遅らせる
+      if(gameState.battleEnded)return;
+      if(isFull())defeat();
+      else if(b.btn)handleButtonClick(b.btn);
+    },0);
+  }
+}
+screenElem.addEventListener('pointerdown',e=>{
+  if(!B||B.done||e.target.closest('button,#commands'))return;
+  try{screenElem.setPointerCapture(e.pointerId);}catch(_){}
+  B.id=e.pointerId;B.x0=e.clientX;
+});
+screenElem.addEventListener('pointermove',e=>{
+  if(!B||B.done||e.pointerId!==B.id)return;
+  const k=screenElem.getBoundingClientRect().width/screenElem.offsetWidth||1,dx=(e.clientX-B.x0)/k;
+  if(Math.abs(dx)<TC.bndPx)return;
+  const dir=dx>0?1:-1;B.x0=e.clientX;
+  if(dir===B.dir)return;                     // 同じ向きは数えない（左右交互）
+  B.dir=dir;B.n++;bndShow();try{navigator.vibrate&&navigator.vibrate(12);}catch(_){}
+  if(B.n>=B.need)bndEnd(true);
+});
+['pointerup','pointercancel'].forEach(t=>screenElem.addEventListener(t,e=>{if(B&&e.pointerId===B.id)B.id=null;}));
+
+document.addEventListener('gesturechange',e=>e.preventDefault());
+let _lt=0;
+document.addEventListener('touchend',e=>{const n=Date.now();if(n-_lt<350&&!e.target.closest('button,#commands'))e.preventDefault();_lt=n;},{passive:false});
+// ===== 場面転換の幕（fade:）=====
+//   動画の下に  fade: white 0.8  と書くと、その動画が終わって次の動画に切り替わる瞬間に、画面が白で覆われ、白から0.8秒かけて戻る。
+//   書き方: fade: 色 秒 止める秒   （秒は省略で0.8、止める秒は省略で0.1。止める秒は、切り替え直後に色を保つ時間）
+//   色: white/白、black/黒、red/赤、pink/ピンク、blue/青、purple/紫、または #ffffff などのCSS色。  fade: off で取り消し。
+const xfade=document.createElement('div');xfade.id='xfade';screenElem.appendChild(xfade);
+const FADE_COLORS={white:'#fff',白:'#fff',black:'#000',黒:'#000',red:'#ff2a2a',赤:'#ff2a2a',pink:'#ff69b4',ピンク:'#ff69b4',blue:'#3a6bff',青:'#3a6bff',purple:'#9b4dff',紫:'#9b4dff'};
+function parseFade(v){
+  const t=String(v).trim().split(/\s+/).filter(Boolean);
+  if(!t.length||/^(off|none|なし)$/i.test(t[0]))return null;
+  let color='#fff';
+  if(!/^[\d.]+$/.test(t[0])){
+    const c=t.shift(),k=c.toLowerCase();
+    color=FADE_COLORS[k]||FADE_COLORS[c]||((window.CSS&&window.CSS.supports&&window.CSS.supports('color',c))?c:'#fff');
+  }
+  const sec=parseFloat(t[0]),hold=parseFloat(t[1]);
+  return{color,sec:sec>=0?sec:0.8,hold:hold>=0?hold:0.1};
+}
+function runPendingFade(){
+  const f=gameState.pendingFade;if(!f)return;
+  gameState.pendingFade=null;
+  xfade.style.transition='none';xfade.style.background=f.color;xfade.style.opacity='1';
+  void xfade.offsetWidth;
+  xfade.style.transition='opacity '+f.sec+'s ease-out '+f.hold+'s';xfade.style.opacity='0';
+}
+
+// ===== 攻撃（敵のHP）=====
+// タイムライン先頭に  hp: 100 、攻撃したい動画の下に  damage: 34 、勝利は  nextStage: hp 0 WIN 。
+// WIN: ブロック（APPEAR: と同じ全体イベント）を書くと、HPが0になった時点で快楽が0になり、今の動画が終わって WAIT に戻るとき、WIN: を流す。
+// WIN: の中は通常の書き方（video: ui: serif: nextStage: など）。流し始めに HP は外れる。
+// 例  WIN:\n//     video: file:intro_reverse.mp4\n//     video: file:kaiso.mp4 ホールド5\n//     nextStage: 1別5
+// damage は、書いた動画が流れ始めたときに常に当たる（攻撃できる条件は、快楽の上昇量やステージ分けで作る）。
+// HPは1回の戦闘のあいだ保持（回復しない）。HPが0になったあとは、快楽が満タンになっても負けない（勝ち優先）。
+const ehp=document.createElement('div');ehp.id='enemyHp';ehp.innerHTML='<div class="ehp-bar"><i class="ehp-trail"></i><i class="ehp-fill"></i><div class="ehp-lab"><span class="ehp-name"></span><span class="ehp-dock"></span></div></div>';
+const ehpName=ehp.querySelector('.ehp-name'),ehpDockEl=ehp.querySelector('.ehp-dock');screenElem.appendChild(ehp);
+function ehpPlace(){   // 右上ボタンの左側に、隙間（--ehp-gap）を空けてバーの右端を置く
+  try{
+    const sr=screenElem.getBoundingClientRect(),br=closeBtn.getBoundingClientRect();
+    if(!sr.width||!br.width)return;
+    const k=sr.width/screenElem.offsetWidth||1,gap=parseFloat(getComputedStyle(ehp).getPropertyValue('--ehp-gap'))||8;
+    ehp.style.right=Math.max(0,(sr.right-br.left)/k+gap)+'px';
+  }catch(_){}
+}
+window.addEventListener('resize',ehpPlace);
+try{new MutationObserver(ehpPlace).observe(closeBtn,{childList:true,characterData:true,subtree:true,attributes:true});}catch(_){}
+function ehpDock(on){   // 次の攻撃までの表示を、バーの中（on）／アバター（off）に移す
+  const lab=nextAttackNotice.firstElementChild;
+  if(on){ehpDockEl.appendChild(nextAttackNotice);if(lab)lab.textContent='次';}
+  else{if(nextAttackNotice.parentNode!==heroAvatarWrap)heroAvatarWrap.insertBefore(nextAttackNotice,heroAvatarWrap.firstChild);if(lab)lab.textContent='次の攻撃:';}
+}
+function ehpOff(){ehp.classList.remove('on');}
+function ehpShow(){ehpDock(true);ehp.style.setProperty('--p',(gameState.enemyHp/gameState.enemyHpMax).toFixed(3));ehp.classList.add('on');requestAnimationFrame(ehpPlace);}
+function ehpClear(){gameState.hpWinDone=false;gameState.enemyHp=null;gameState.enemyHpMax=null;ehpOff();ehpDock(false);}   // 回想の再生など、HPを使わない場面に入るとき
+function initEnemyHp(){
+  const h=gameState.parsedTimeline&&gameState.parsedTimeline.hp;
+  gameState.enemyHpMax=h>0?h:null;gameState.enemyHp=gameState.enemyHpMax;gameState.hpWinDone=false;
+  ehp.style.setProperty('--p',1);
+  // 敵名：タイムライン先頭の name:（あれば最優先）→ セリフ.txt の [INFO] の name → フォルダ名
+  const ce=window.lib&&window.lib.state&&window.lib.state.currentEnemy;
+  ehpName.textContent=(gameState.parsedTimeline&&gameState.parsedTimeline.name)||(ce&&ce.info&&ce.info.name)||(ce&&ce.name)||'';
+  if(gameState.enemyHp==null){ehpOff();ehpDock(false);}else ehpShow();
+}
+function applyDamage(n){
+  if(gameState.enemyHp==null||!(n>0)||gameState.battleEnded)return;
+  const before=gameState.enemyHp;
+  gameState.enemyHp=Math.max(0,before-n);
+  ehpShow();
+  if(before>0&&gameState.enemyHp<=0){
+    recordWin();
+    const tl=gameState.parsedTimeline;
+    if(tl&&tl.WIN&&!isEndingSequence&&!gameState.isRecapPlayback){
+      gameState.pleasure=0;updatePleasure();   // 勝ったら快楽を0に
+      // WAIT のループ中（wait 付き演出のダメージなど）に0になったときは、動画の終わりを待たず、すぐ勝利ステージへ
+      winAfterEfx();   // 演出（evideo）が残っていれば、最後まで見せてから WIN: へ
+    }
+  }
+}
+function recordWin(){
+  if(isEndingSequence||gameState.isRecapPlayback)return;
+  const id=window.lib?.state?.currentEnemy?.name||'unknown';
+  try{
+    const m=JSON.parse(localStorage.getItem('craer_wins_by_enemy')||'{}');
+    m[id]=(m[id]||0)+1;localStorage.setItem('craer_wins_by_enemy',JSON.stringify(m));
+    gameState.winsByEnemy=m;
+  }catch(_){gameState.winsByEnemy=gameState.winsByEnemy||{};gameState.winsByEnemy[id]=(gameState.winsByEnemy[id]||0)+1;}
+}
+
+// ===== 拡大ロック（iPhone Safari）=====
+// 1) 2本指は最初から無効  2) ダブルタップ直後の2回目は touchstart の時点で止める（長押しに移る拡大も防ぐ）
+// 3) それでも拡大したら、viewportを一瞬切り替えて強制的に戻す（イベントと定期チェックの両方で監視）
+(function(){
+  const meta=document.querySelector('meta[name=viewport]'),base=meta.content,P={passive:false};
+  const LOCK='width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no';
+  let busy=false,lastEnd=0;
+  const zoomed=()=>window.visualViewport&&visualViewport.scale>1.01;
+  function reset(){
+    if(busy)return;busy=true;
+    meta.content=LOCK;window.scrollTo(0,0);
+    setTimeout(()=>{meta.content=base;window.scrollTo(0,0);busy=false;},250);
+  }
+  document.addEventListener('touchstart',e=>{
+    if(e.touches.length>1){e.preventDefault();return;}
+    if(Date.now()-lastEnd<350&&!e.target.closest('button,#commands'))e.preventDefault();
+  },P);
+  document.addEventListener('touchmove',e=>{if(e.touches.length>1||(e.scale&&e.scale!==1))e.preventDefault();},P);
+  document.addEventListener('touchend',e=>{lastEnd=Date.now();if(zoomed())setTimeout(reset,0);},P);
+  if(window.visualViewport){
+    visualViewport.addEventListener('resize',()=>{if(zoomed())reset();});
+    visualViewport.addEventListener('scroll',()=>{if(zoomed())reset();});
+  }
+  setInterval(()=>{if(zoomed())reset();},500);
+})();
+
+
 
 mainGaugeContainer.onclick = (e) => {
   if (!gameState.battleStarted) return;
@@ -3839,11 +4719,13 @@ mainGaugeContainer.onclick = (e) => {
   updatePleasure();
   spawnOno(delta > 0 ? CONFIG.SFX_TEXT_PLEASURE_UP : CONFIG.SFX_TEXT_PLEASURE_DOWN, 1);
   doFlash(false);
-  if (gameState.pleasure >= CONFIG.MAX_PLEASURE && !gameState.battleEnded) defeat();
+  if (isFull() && !gameState.battleEnded) defeat();
 };
 
 function defeat(){
   if (gameState.battleEnded) return;
+  ehpOff();
+  touchSet(null,true);
   gameState.battleEnded = true;
   setCloseMode(false); // ★追加
   
@@ -3974,6 +4856,9 @@ if (gameState.recapReturnTo) {
     if (saved.charaURL) {
       heroAvatarSprite.style.backgroundImage = saved.charaURL;
     }
+    gameState.enemyHp = saved.enemyHp == null ? null : saved.enemyHp;
+    gameState.enemyHpMax = saved.enemyHpMax == null ? null : saved.enemyHpMax;
+    if (gameState.enemyHp != null) ehpShow();
     gameState.recapSavedBattle = null;
   }
   
@@ -4031,6 +4916,8 @@ function recordDefeat() {
   if (isEndingSequence || gameState.isRecapPlayback) {
     return;
   }
+  // ★誘惑ステージ（yuwaku）に入ったあとの敗北は、履歴にも累計にも残さない
+  if (gameState.noDefeatRecord) return;
   
   const enemyId = window.lib?.state?.currentEnemy?.name || "unknown";
   
@@ -4099,7 +4986,8 @@ function resetUIVariants() {
   const uiElements = [
     'bottomHUD', 'heroAvatarWrap', 'mainGaugeContainer',
     'commands', 'nextAttackNotice', 'attackTimer',
-    'damageContainer', 'serifArea', 'heroSerifArea', 'temptationPopup'
+    'damageContainer', 'serifArea', 'heroSerifArea', 'temptationPopup',
+    'enemyHp'
   ];
   uiElements.forEach(id => {
     const el = document.getElementById(id);
@@ -4158,7 +5046,11 @@ function exitViaGotoLibrary(skipShowLibrary) {
   
   
   gameState.battleStarted = true; gameState.battleEnded = false;
+  gameState.freePlay = false; syncFreeNav(false); gameState.noDefeatRecord = false;
   gameState.pleasure = 0; 
+  gameState.pendingFade = null;
+  gameState.uiTouchOff = false;
+  initEnemyHp();
   const stageKeys = Object.keys(gameState.parsedTimeline.stages);
   gameState.stage = stageKeys.length > 0 ? stageKeys[0] : "1";
   gameState.guardUntil = 0;
@@ -4191,6 +5083,8 @@ loadDefeatedScenes();
 gameState.defeatsByEnemy = JSON.parse(
   localStorage.getItem('craer_defeats_by_enemy') || '{}'
 );
+// ★追加：敵個別の累計勝利回数（回想には記録しない。数だけ）
+try { gameState.winsByEnemy = JSON.parse(localStorage.getItem('craer_wins_by_enemy') || '{}'); } catch (e) { gameState.winsByEnemy = {}; }
 
 // ★⑤：単体の敗北を再生（そのステージへ飛んで敗北処理を走らせる）
 
@@ -4219,8 +5113,11 @@ async function playSingleDefeat(index, options = {}) {
         sfxTexts: gameState.sfxTexts,
         stage: gameState.stage,
         charaURL: heroAvatarSprite.style.backgroundImage,
+        enemyHp: gameState.enemyHp,
+        enemyHpMax: gameState.enemyHpMax,
       };
     }
+    ehpClear();   // 回想の間はHPを使わない（満タン固定の敗北を再現するため）
     
     // ★追加：回想再生フラグをON（履歴の汚染防止）
     gameState.isRecapPlayback = true;
@@ -4439,6 +5336,7 @@ if (enemy.sfxText && parseSfxFile) {
     
     // 状態セット
     resetUIVariants();
+    ehpClear();
     gameState.battleStarted = true;
     gameState.battleEnded = false;
     gameState.stage = record.stage;
