@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#ffffff">
 <title>CRAER - CRAFT END</title>
 
@@ -526,12 +526,12 @@ body.skip-anim .media-frame video {
 
       <div class="log-row">
         <span>完成コード</span>
-        <span class="log-value" data-count="132400" data-prefix="約" data-suffix="字">約132,400字</span>
+        <span class="log-value" data-count="192000" data-prefix="約" data-suffix="字">約192,000字</span>
       </div>
 
       <div class="log-row">
         <span>コード変更数</span>
-        <span class="log-value" data-count="892" data-prefix="" data-suffix="以上">892以上</span>
+        <span class="log-value" data-count="1092" data-prefix="" data-suffix="以上">1,092以上</span>
       </div>
 
       <div class="log-row">
@@ -584,6 +584,29 @@ body.skip-anim .media-frame video {
 
     </section>
 
+    <!-- YOUR LOG（記録がある人にだけ表示） -->
+    <section class="erode-log" id="playLog" hidden>
+
+      <div class="erode-log-title">
+        [ YOUR LOG ]
+      </div>
+
+      <div class="erode-log-subtitle">
+        あなたの記録
+      </div>
+
+      <div class="log-row">
+        <span>敗北</span>
+        <span class="log-value" id="playDefeats" data-count="0" data-prefix="" data-suffix="回">0回</span>
+      </div>
+
+      <div class="log-row">
+        <span>勝利</span>
+        <span class="log-value" id="playWins" data-count="0" data-prefix="" data-suffix="回">0回</span>
+      </div>
+
+    </section>
+
   </section>
 
   <!-- END MESSAGE -->
@@ -602,6 +625,29 @@ body.skip-anim .media-frame video {
   </footer>
 
 </main>
+
+<script>
+// 同じ場所（origin）に保存された敗北・勝利の記録を読む。無ければ表示しない
+(() => {
+  try {
+    const sum = (key) => {
+      const m = JSON.parse(localStorage.getItem(key) || '{}');
+      return Object.values(m).reduce((a, v) => a + (Number(v) || 0), 0);
+    };
+    const d = sum('craer_defeats_by_enemy');
+    const w = sum('craer_wins_by_enemy');
+    if (d + w <= 0) return;
+    const set = (id, n) => {
+      const el = document.getElementById(id);
+      el.dataset.count = String(n);
+      el.textContent = n.toLocaleString('ja-JP') + '回';
+    };
+    set('playDefeats', d);
+    set('playWins', w);
+    document.getElementById('playLog').hidden = false;
+  } catch (e) {}
+})();
+</script>
 
 <script>
 (() => {
