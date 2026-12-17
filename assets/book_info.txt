@@ -1,4 +1,4 @@
 [INFO]
 name: 案内人
 author: muchi
-description: 深夜のゲーセンでカツアゲされつつ税収増に怯える主従の魔導書ライフ
+description: 深夜の読書と魔導書の悪巧み。時事ネタをツマミに主人との仲を深める危うい夜。
