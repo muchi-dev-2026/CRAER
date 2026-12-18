@@ -98,6 +98,7 @@ recapPlay: 8-10 > B1 =50
 #   正解：ERODE → B2
 # ==========================================
 STAGE B1
+se: stop panpan.mp3
 
 WAIT:
 video: 0-5
@@ -137,6 +138,7 @@ tag: b1_store
 #   失敗：B1 へ巻き戻し
 # ==========================================
 STAGE B2
+se: stop panpan.mp3
 
 WAIT:
 video: 0-5
@@ -175,6 +177,7 @@ tag: b2_store
 #   時間切れ：敵のクラフトが発動 → B4
 # ==========================================
 STAGE B3
+se: stop panpan.mp3
 
 WAIT:
 video: 0-5
@@ -302,6 +305,7 @@ goto: END3
 # 【負けルート LOSE_1】 吸い込まれた後
 # ==========================================
 STAGE LOSE_1
+se: stop panpan.mp3
 
 WAIT:
 video: 0-5
@@ -340,6 +344,7 @@ recapPlay: 7-9 > LOSE_2 =50
 # 【負けルート LOSE_2】 嘲笑と侵食
 # ==========================================
 STAGE LOSE_2
+se: stop panpan.mp3
 
 WAIT:
 video: 0-5
