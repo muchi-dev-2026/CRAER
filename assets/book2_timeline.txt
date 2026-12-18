@@ -81,8 +81,7 @@ BUTTON3:
 video: 10-14.5 ホールド2
 pleasure: +15
 tag: b0_hs
-#nextStage: alldef10 B1R
-nextStage: B1
+nextStage: alldef10 B1R
 
 # ==========================================
 # 回想専用（B0 → 敗北10以上のときだけ入る）
