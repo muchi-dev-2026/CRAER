@@ -299,6 +299,20 @@ body {
   margin-top: 0;
 }
 
+.lyrics-song-title {
+  font-size: 12px;
+  letter-spacing: 0.14em;
+  color: #222222;
+  padding-bottom: 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+/* 再生中の曲のタブに目印 */
+.track-tab.is-playing::before {
+  content: "♪ ";
+}
+
 .lyrics-line {
   font-size: 12.5px;
   line-height: 2;
@@ -629,23 +643,23 @@ body.skip-anim .media-frame video {
     </p>
 
     <!-- BOSS VOCAL ARCHIVE -->
-    <section class="music-panel reveal delay-4" id="musicArchive" aria-label="ラスボス楽曲アーカイブ">
+    <section class="music-panel reveal delay-4" id="musicArchive" aria-label="楽曲">
       <div class="erode-log-title">[ SOUND ARCHIVE ]</div>
-      <div class="erode-log-subtitle">ラスボス楽曲・歌詞</div>
+      <div class="erode-log-subtitle">楽曲・歌詞</div>
 
       <div class="track-tabs" role="tablist">
         <button type="button" class="track-tab is-active" data-track="battle" role="tab" aria-selected="true">
-          戦闘中
+          battle
         </button>
         <button type="button" class="track-tab" data-track="ending" role="tab" aria-selected="false">
-          撃破後
+          ending
         </button>
       </div>
 
       <div class="player-box">
         <button type="button" class="play-btn" id="playToggle" aria-label="再生">▶</button>
         <div class="player-meta">
-          <div class="track-title" id="trackTitle">ラスボス戦闘中（Vocal）</div>
+          <div class="track-title" id="trackTitle">黒き終頁</div>
           <div class="time-row">
             <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" aria-label="再生位置">
             <span class="time-text" id="timeText">0:00 / 0:00</span>
@@ -917,7 +931,7 @@ body.skip-anim .media-frame video {
 (() => {
   const TRACKS = {
     battle: {
-      title: 'ラスボス戦闘中（Vocal）',
+      title: '黒き終頁',
       src: './assets/endbattle.mp3',
       sections: [
         { tag: '[Intro]', lines: ['静かな書庫に', '残る君の声', '何度頁をめくっても', 'あの日に帰らせない'] },
@@ -927,7 +941,7 @@ body.skip-anim .media-frame video {
       ]
     },
     ending: {
-      title: 'ラスボス撃破後エンディング（Vocal）',
+      title: '白紙の始頁',
       src: './assets/endtrue.mp3',
       sections: [
         { tag: '[Intro]', lines: ['静かな書庫に', '残る君の声', '何度頁をめくっても', 'あの日に帰れない'] },
@@ -938,7 +952,8 @@ body.skip-anim .media-frame video {
     }
   };
 
-  let currentKey = 'battle';
+  let currentKey = 'battle';   // 再生する曲（audio に読み込んである曲）
+  let viewKey = 'battle';      // 歌詞を表示している曲（再生中でも、別の曲の歌詞を見られる）
   const audio = new Audio();
   audio.preload = 'metadata';
 
@@ -958,8 +973,21 @@ body.skip-anim .media-frame video {
     return `${m}:${String(s).padStart(2, '0')}`;
   };
 
+  const renderTabs = () => {
+    tabs.forEach((t) => {
+      const active = t.dataset.track === viewKey;
+      t.classList.toggle('is-active', active);
+      t.setAttribute('aria-selected', String(active));
+      t.classList.toggle('is-playing', !audio.paused && t.dataset.track === currentKey);
+    });
+  };
+
   const renderLyrics = (track) => {
     lyricsBody.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'lyrics-song-title';
+    head.textContent = track.title;
+    lyricsBody.appendChild(head);
     track.sections.forEach((sec) => {
       const label = document.createElement('div');
       label.className = 'lyrics-section-label';
@@ -975,14 +1003,19 @@ body.skip-anim .media-frame video {
     });
   };
 
+  // 歌詞だけ切り替える（再生は止めない）
+  const showLyrics = (key) => {
+    viewKey = key;
+    renderTabs();
+    renderLyrics(TRACKS[key]);
+  };
+
+  // 曲を読み込む（再生する曲と、歌詞の表示を、どちらもこの曲にする）
   const loadTrack = (key, autoplay = false) => {
     currentKey = key;
+    viewKey = key;
     const track = TRACKS[key];
-    tabs.forEach((t) => {
-      const active = t.dataset.track === key;
-      t.classList.toggle('is-active', active);
-      t.setAttribute('aria-selected', String(active));
-    });
+    renderTabs();
     trackTitle.textContent = track.title;
     renderLyrics(track);
     audio.src = track.src;
@@ -998,7 +1031,18 @@ body.skip-anim .media-frame video {
   };
 
   tabs.forEach((tab) => {
-    tab.addEventListener('click', () => loadTrack(tab.dataset.track, !audio.paused));
+    tab.addEventListener('click', () => {
+      const key = tab.dataset.track;
+      if (audio.paused) {
+        // 止まっているとき：その曲を選ぶ（従来どおり）
+        loadTrack(key, false);
+      } else {
+        // 再生中：曲は止めずに、歌詞だけ切り替える
+        showLyrics(key);
+        drawer.hidden = false;
+        lyricsBtn.setAttribute('aria-expanded', 'true');
+      }
+    });
   });
 
   playBtn.addEventListener('click', () => {
@@ -1019,11 +1063,13 @@ body.skip-anim .media-frame video {
   });
 
   audio.addEventListener('play', () => {
+    renderTabs();
     playBtn.textContent = '❚❚';
     playBtn.setAttribute('aria-label', '一時停止');
   });
 
   audio.addEventListener('pause', () => {
+    renderTabs();
     playBtn.textContent = '▶';
     playBtn.setAttribute('aria-label', '再生');
   });
