@@ -1044,6 +1044,36 @@ html,body{width:100%;height:100%;background:#020005;color:#f0d0e8;font-family:'R
 #lib_recapCC {
   top: 50px;
 }
+/* ★追加：音の ON/OFF ボタン（♪。左上、SKIP と同じ高さ。図書館と敵紹介の画面だけ表示） */
+#lib_audioToggle {
+  top: 10px;
+  right: auto;
+  left: 10px;
+  display: none;
+  padding: 5px 10px;
+  font-size: 14px;
+  line-height: 16px;
+  letter-spacing: 0;
+  box-sizing: border-box;
+  height: 28px;
+}
+#lib_audioToggle { font-size: 14px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 230, 242, 0.35); }
+#lib_audioToggle.on { border-color: #ff69b4; }
+#lib_audioToggle:not(.on) { color: rgba(255, 230, 242, 0.85); }
+#lib_audioToggle:not(.on)::after {   /* OFF：斜線を重ねる */
+  content: ""; position: absolute; left: 28%; right: 28%; top: 50%; height: 1.5px;
+  background: rgba(255, 105, 180, 0.9); transform: rotate(-45deg);
+}
+body:has(#lib_libraryScreen.active) #lib_audioToggle,
+body:has(#lib_enemyScreen.active) #lib_audioToggle {
+  display: block;
+}
+/* ★追加：SKIP ボタンは、図書館と戦闘中（← 戻る / close）だけ表示する */
+#lib_skipToggle { display: none; }
+body:has(#lib_libraryScreen.active) #lib_skipToggle,
+body:has(#game[style*="display: flex"]) #lib_skipToggle {
+  display: block;
+}
 
 /* ============================================
    回想後コマンドバリアント：横並び（画面フィット・スマホ最適化）
@@ -1423,6 +1453,7 @@ html,body{width:100%;height:100%;background:#020005;color:#f0d0e8;font-family:'R
 <div id="freeNav"><button id="btnPrev" type="button">◀</button><button id="btnNext" type="button">▶</button></div>
 <button id="lib_skipToggle" class="lib_skipToggle">SKIP OFF</button>
 <button id="lib_recapCC" class="lib_skipToggle" style="display: none; top: 50px;">CC OFF</button>
+<button id="lib_audioToggle" class="lib_skipToggle" aria-label="SOUND" title="SOUND">♪</button>
     
     <!-- ⓪ イントロ画面 -->
   <div id="lib_introScreen" class="lib_screen active">
@@ -1696,7 +1727,8 @@ async function loadCompanion() {
       timelineText,
       serifText,
       videoURLs: {
-    "battle.mp4": "assets/book_battle.mp4"
+    "battle.mp4": "assets/book_battle.mp4",
+    "library.mp3": "assets/library.mp3"   // ★追加：book の曲（タイムラインの bgm: で使う名前 → assets 内のファイル）
   },
   imageURLs: {
     "chara.png": "assets/book_chara.png",
@@ -1736,7 +1768,9 @@ videoURLs: {
   "kaiso.mp4": "assets/kaiso.mp4",
 "at.mp4": "assets/at.mp4",
 "mg.mp4": "assets/mg.mp4",
-"up.mp4": "assets/up.mp4" // ★追加
+"up.mp4": "assets/up.mp4", // ★追加
+"endbattle.mp3": "assets/endbattle.mp3", // ★追加：book2 の曲（タイムラインの bgm: で使う名前 → assets 内のファイル）
+"endtrue.mp3": "assets/endtrue.mp3"
 },
       imageURLs: {
         "chara.png": "assets/book2_chara.png",
@@ -1807,6 +1841,234 @@ function readFileText(file){
     reader.readAsText(file);
   });
 }
+// ===== 音（bgm: ／ se: ／ 動画の音）=====
+// 初期は OFF（右上の SOUND ボタンで ON。設定は端末に保存）。OFF の間は、何も鳴らさない。
+//   bgm: bgm/ 音量 ／ bgm: a.mp3,b.mp3 音量   ランダム（フォルダ内の曲／カンマ区切り）。戦闘ごとに1曲を選び、その曲をループ
+//   bgm: 曲名 音量                      戦闘曲。1曲だけ。同じ曲名なら続く／違う曲ならクロスフェード／bgm: off で止める
+//   se: 音名 音量                       単発（その動作の開始で1回。ステージ見出しの下なら、ステージに入ったとき1回）
+//   se: 音名 音量 loop                  途切れずにループ
+//   se: 音名 音量 loop 60-140           ゲージ連動のループ（快楽ゲージ 0%→100% で、1分あたり60回→140回。1回分の短い音を使う）
+//   se: stop 音名 ／ se: stop           ループを止める（音名なしは、すべて止める）
+//   メイン動画は、音が入っていれば、SOUND ON のときに鳴る（音つきで再生するのは、この1本だけ）
+//   evideo・touch_fx の動画ファイルは、動画を無音にして、音だけを Web Audio で鳴らす（音声トラックがなければ無音）
+window.CRAER_AUDIO = (() => {
+  const A = { on: false, ctx: null, master: null, bgm: null, want: null, buffers: {}, loops: {}, picks: {}, gauge: null, listeners: [] };
+  try { A.on = localStorage.getItem('craer_sound') === '1'; } catch (e) {}
+  function ensure() {
+    if (A.ctx) return A.ctx;
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { A.ctx = new AC(); } catch (e) { return null; }
+    A.master = A.ctx.createGain(); A.master.gain.value = 1; A.master.connect(A.ctx.destination);
+    return A.ctx;
+  }
+  function resume() { const c = ensure(); if (c && c.state === 'suspended') c.resume().catch(() => {}); }
+  function ramp(g, to, sec) {
+    const c = A.ctx; if (!c) return; const t = c.currentTime;
+    try { g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(to, t + sec); } catch (e) {}
+  }
+  const num = v => { const n = parseFloat(v); return n >= 0 ? Math.min(1, n) : 1; };
+  // 音の問題を、画面にも出す（SOUND ON のときだけ。スマホでコンソールが見られないため）
+  function notify(msg) { console.warn(msg); if (!A.on) return; try { (window.showErrorGame || showError)(msg); } catch (e) {} }
+  // ---- bgm
+  // BGM は、<audio> 要素ではなく Web Audio で鳴らす（動画の音と、再生枠を取り合わないため）
+  function stopPlayer(fade) {
+    const b = A.bgm; if (!b) return; A.bgm = null; b.dead = true;
+    if (b.g) { ramp(b.g, 0, fade); setTimeout(() => { try { b.src.stop(); b.g.disconnect(); } catch (e) {} }, fade * 1000 + 120); }
+  }
+  function startPlayer(w) {
+    const c = ensure(); if (!c) return;
+    resume();
+    const b = { url: w.url, src: null, g: null, dead: false }; A.bgm = b;
+    getBuf(w.url).then(buf => {
+      if (b.dead) return;
+      const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
+      const g = c.createGain(); g.gain.value = 0; s.connect(g); g.connect(A.master); s.start();
+      b.src = s; b.g = g; ramp(g, (A.want && A.want.url === b.url) ? A.want.vol : w.vol, 1.0);
+    }).catch(e => { if (A.bgm === b) A.bgm = null; if (w.silent) A.bad[w.url] = true; else notify('BGM を読み込めません（形式・ファイルを確認）'); console.warn(e); });
+  }
+  function applyBgm() {
+    const w = A.want;
+    if (!A.on || !w) { stopPlayer(A.on ? 1.0 : 0.2); return; }
+    if (A.bgm && A.bgm.url === w.url) { if (A.bgm.g) ramp(A.bgm.g, w.vol, 0.5); return; }
+    stopPlayer(1.0); startPlayer(w);
+  }
+  A.bgmSet = (spec, urls, silent) => {   // silent：ファイルがなくても、画面に表示しない（図書館の曲用）
+    spec = String(spec || '').trim(); if (!spec) return;
+    if (/^(off|stop)$/i.test(spec)) { A.want = null; applyBgm(); return; }
+    const t = spec.split(/\s+/);
+    let name = t[0];
+    // ランダム：「bgm/」（フォルダ内の曲）か、「a.mp3,b.mp3」（カンマ区切り）。戦闘ごとに1曲を選び、その戦闘のあいだは同じ曲
+    if (/\/$/.test(name) || name.indexOf(',') >= 0) {
+      let list = name.indexOf(',') >= 0 ? name.split(',').map(x => x.trim()).filter(Boolean)
+        : Object.keys(urls || {}).filter(k => k.startsWith(name) && /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(k));
+      list = list.filter(k => urls && urls[k]);
+      if (!list.length) { notify('BGM の曲が見つかりません: ' + name); return; }
+      if (!A.picks[t[0]] || list.indexOf(A.picks[t[0]]) < 0) A.picks[t[0]] = list[Math.floor(Math.random() * list.length)];
+      name = A.picks[t[0]];
+    }
+    const url = urls && urls[name];
+    if (!url) { notify('BGM のファイルが見つかりません: ' + name); return; }
+    if (silent && A.bad && A.bad[url]) return;
+    A.want = { url, vol: t[1] !== undefined ? num(t[1]) : 1, silent: !!silent };
+    applyBgm();
+  };
+  // ---- se（単発・ループ・ゲージ連動）
+  async function getBuf(url) {
+    let buf = A.buffers[url];
+    if (!buf) {
+      const c = ensure();
+      const ab = await (await fetch(url)).arrayBuffer();
+      buf = await new Promise((ok, ng) => { const pr = c.decodeAudioData(ab, ok, ng); if (pr && pr.catch) pr.catch(() => {}); });   // 失敗は ng で受ける（二重のエラー表示を防ぐ）
+      A.buffers[url] = buf;
+    }
+    return buf;
+  }
+  function hit(buf, vol) {
+    const c = A.ctx; if (!c) return;
+    const s = c.createBufferSource(); s.buffer = buf;
+    const g = c.createGain(); g.gain.value = vol; s.connect(g); g.connect(A.master); s.start();
+  }
+  function parseSe(part) {
+    const t = String(part || '').trim().split(/\s+/); if (!t[0]) return null;
+    if (/^stop$/i.test(t[0])) return { stop: true, name: t[1] || null };
+    const o = { name: t[0], vol: 1, loop: false, range: null };
+    t.slice(1).forEach(x => {
+      if (/^loop$/i.test(x)) o.loop = true;
+      else if (/^\d+(\.\d+)?(-\d+(\.\d+)?)+$/.test(x)) { o.range = x.split('-').map(parseFloat); }   // 60-140 ／ 0-60-90-140（2個以上。ゲージ0〜100を等間隔に割って、間を直線でつなぐ）
+      else if (/^\d*\.?\d+$/.test(x)) o.vol = num(x);
+    });
+    if (o.range) o.loop = true;   // 範囲を書いたら、ゲージ連動のループ
+    return o;
+  }
+  function stopRun(L, fade) {
+    const r = L.run; if (!r) return; L.run = null; r.dead = true;
+    if (r.timer) { clearTimeout(r.timer); clearInterval(r.timer); }
+    if (r.src) { ramp(r.g, 0, fade); setTimeout(() => { try { r.src.stop(); r.g.disconnect(); } catch (e) {} }, fade * 1000 + 100); }
+  }
+  function startRun(L) {
+    const c = ensure(); if (!c) return;
+    resume();
+    const run = { dead: false }; L.run = run;
+    getBuf(L.url).then(buf => {
+      if (run.dead) return;
+      if (!L.range) {
+        const s = c.createBufferSource(); s.buffer = buf; s.loop = true;
+        const g = c.createGain(); g.gain.value = 0; s.connect(g); g.connect(A.master); s.start();
+        run.src = s; run.g = g; ramp(g, L.vol, 0.3);
+      } else {
+        // ゲージ連動：短い間隔でゲージを見て、拍の進み具合を足していく（BPM 0 なら鳴らない／ゲージが上がればすぐ反映）
+        let acc = 0, last = Date.now();
+        run.timer = setInterval(() => {
+          if (run.dead) return;
+          const now = Date.now(), dt = Math.min(now - last, 500); last = now;
+          const gg = Math.max(0, Math.min(100, parseFloat(A.gauge ? A.gauge() : 0) || 0));
+          const R = L.range, pos = gg / 100 * (R.length - 1), i0 = Math.min(Math.floor(pos), R.length - 2);
+          const bpm = Math.max(0, R[i0] + (R[i0 + 1] - R[i0]) * (pos - i0));
+          acc += dt * bpm / 60000;
+          if (acc >= 1) { acc = acc % 1; hit(buf, L.vol); }   // 1拍ぶん貯まったら1発
+        }, 60);
+      }
+    }).catch(e => { console.warn('se loop 失敗:', e); if (L.run === run) L.run = null; });
+  }
+  function applyLoops() {
+    Object.keys(A.loops).forEach(k => {
+      const L = A.loops[k];
+      if (A.on && !L.run) startRun(L);
+      else if (!A.on && L.run) stopRun(L, 0.2);
+    });
+  }
+  A.se = (spec, urls) => {
+    String(spec || '').split('|').forEach(part => {
+      const o = parseSe(part); if (!o) return;
+      if (o.stop) {
+        Object.keys(A.loops).forEach(k => { if (!o.name || k === o.name) { stopRun(A.loops[k], 0.3); delete A.loops[k]; } });
+        return;
+      }
+      const url = urls && urls[o.name];
+      if (!url) { notify('SE のファイルが見つかりません: ' + o.name); return; }
+      if (o.loop) {
+        const L = A.loops[o.name];
+        if (L && L.url === url && !!L.range === !!o.range) {   // 同じ音：音量とテンポだけ更新
+          L.vol = o.vol; L.range = o.range;
+          if (L.run && L.run.g) ramp(L.run.g, o.vol, 0.3);
+        } else {
+          if (L) stopRun(L, 0.2);
+          A.loops[o.name] = { url, vol: o.vol, range: o.range, run: null };
+        }
+        applyLoops();
+      } else if (A.on) {
+        resume();
+        getBuf(url).then(buf => hit(buf, o.vol)).catch(e => console.warn('se 再生失敗:', e));
+      }
+    });
+  };
+  // 動画ファイル（evideo / touch_fx）の音：動画自体は無音にして、音だけを Web Audio で鳴らす（音つき動画を同時に何本も再生すると、メイン動画が止まるため）
+  A.bad = {}; A.fxSet = new Set();
+  A.fxPlay = (url, from, to, speed, loop) => {
+    if (!A.on || !url || A.bad[url]) return null;
+    const c = ensure(); if (!c) return null;
+    resume();
+    const h = { dead: false, src: null }; A.fxSet.add(h);
+    getBuf(url).then(buf => {
+      if (h.dead) return;
+      const s = c.createBufferSource(); s.buffer = buf;
+      if (speed > 0) s.playbackRate.value = speed;
+      s.connect(A.master);
+      const off = from > 0 ? from : 0;
+      if (loop) { s.loop = true; s.start(0, off); }
+      else if (to !== null && to !== undefined && to > off) s.start(0, off, to - off);
+      else s.start(0, off);
+      s.onended = () => A.fxSet.delete(h);
+      h.src = s;
+    }).catch(() => { A.bad[url] = true; A.fxSet.delete(h); });   // 音声トラックがない動画は、ここに来る（無音で続ける）
+    return h;
+  };
+  A.fxStop = (h) => { if (!h) return; h.dead = true; A.fxSet.delete(h); try { h.src && h.src.stop(); } catch (e) {} };
+  A.bgmDuck = (f) => { if (A.bgm && A.bgm.g && A.want) ramp(A.bgm.g, A.want.vol * f, 0.4); };   // 曲を、一時的に小さくする（bgmSet で戻る）
+  A.stop = (fade, keepUrl) => {   // bgm とループをすべて止める（戦闘の開始・図書館に戻るとき）。keepUrl の曲は、止めない
+    A.fxSet.forEach(h => A.fxStop(h));
+    A.picks = {};   // ランダム BGM の選び直し（次の戦闘で、また選ぶ）
+    if (!(keepUrl && A.want && A.want.url === keepUrl)) { A.want = null; stopPlayer(fade === undefined ? 0.5 : fade); }
+    Object.keys(A.loops).forEach(k => stopRun(A.loops[k], 0.3)); A.loops = {};
+  };
+  // メイン動画の音：SOUND ON のときだけ鳴らす
+  // メイン動画：SOUND ON で、戦闘画面（#game）が見えているときだけ、音を出す
+  // （図書館に戻ったあとで、裏の動画が再生を続けても、音が漏れないようにする）
+  function gameVisible() { const g = document.getElementById('game'); return !!g && getComputedStyle(g).display !== 'none'; }
+  function syncMedia() { const v = document.getElementById('video'); if (v) v.muted = !(A.on && gameVisible()); }
+  A.syncMedia = syncMedia;
+  (function () { const v = document.getElementById('video'); if (v) { v.addEventListener('play', syncMedia); v.addEventListener('playing', syncMedia); } })();
+  A.setOn = (v) => {
+    A.on = !!v;
+    try { localStorage.setItem('craer_sound', A.on ? '1' : '0'); } catch (e) {}
+    if (A.on) resume();
+    syncMedia(); applyBgm(); applyLoops();
+  };
+  syncMedia();
+  // 最初のタップ・キー操作のあとに、音を解禁する（ブラウザの決まり）
+  ['pointerdown', 'touchend', 'keydown'].forEach(ev => document.addEventListener(ev, () => {
+    if (!A.on) return;
+    resume();
+  }, { passive: true }));
+  // 画面が隠れたら止める
+  document.addEventListener('visibilitychange', () => {
+    if (!A.ctx) return;
+    if (document.hidden) A.ctx.suspend().catch(() => {}); else if (A.on) A.ctx.resume().catch(() => {});
+  });
+  return A;
+})();
+const audioToggleBtn = document.getElementById("lib_audioToggle");
+function refreshAudioBtn() {
+  audioToggleBtn.textContent = "♪";   // ON：ピンクに光る／OFF：打ち消し線で暗い
+  audioToggleBtn.classList.toggle("on", CRAER_AUDIO.on);
+}
+audioToggleBtn.onclick = () => { CRAER_AUDIO.setOn(!CRAER_AUDIO.on); refreshAudioBtn(); };
+refreshAudioBtn();
+// 図書館・敵紹介の曲：assets/library.mp3（なければ、鳴らさない）
+const LIB_BGM_URL = "assets/library.mp3";
+function libBgm() { if (window.CRAER_AUDIO) CRAER_AUDIO.bgmSet("library.mp3 0.6", { "library.mp3": LIB_BGM_URL }, true); }
+
 // ===== スキップトグル =====
 const skipState = { on: false };
 const skipToggleBtn = document.getElementById("lib_skipToggle");
@@ -1936,6 +2198,16 @@ async function showStartScreen() {
 // ===== 図書館画面 =====
 async function showLibrary() {
   startBgVideo.pause();
+  // ★追加：戦闘の残り処理を止める。pause() のあと、WAIT のループ処理が、再生を再開してしまうため
+  if (window.idx && window.idx.gameState) {
+    const g = window.idx.gameState;
+    g.playSessionId = (g.playSessionId || 0) + 1;   // 予約済みの処理（ループ再生など）を、すべて無効にする
+    clearTimeout(g.enemyTimer); clearInterval(g.passiveTimer); clearInterval(g.attackTimerInterval); clearInterval(g.defeatLoopTimer);
+    g.enemyTimer = g.passiveTimer = g.attackTimerInterval = g.defeatLoopTimer = null;
+    g.currentClip = null;
+  }
+  { const mv = document.getElementById('video'); if (mv) { try { mv.pause(); } catch (e) {} mv.muted = true; } }   // ★追加：戦闘動画を止めて、無音にする
+  if (window.CRAER_AUDIO) { CRAER_AUDIO.stop(0.5, LIB_BGM_URL); libBgm(); }   // ★追加：戦闘の bgm を止めて、図書館の曲を流す
   if (window.idx && window.idx.gameState) { window.idx.gameState.freePlay = false; window.idx.gameState.noDefeatRecord = false; }
   if (typeof freeNav !== 'undefined' && freeNav) freeNav.style.display = 'none';
   
@@ -2054,7 +2326,7 @@ if (companionData && companionBtn) {
 }
 
 // ★侵蝕書（敗北10回以上で表示）
-const ENDING_THRESHOLD = 900; // ★侵蝕書解禁に必要な敗北回数
+const ENDING_THRESHOLD = 900; // ★侵蝕書解禁に必要な敗北回数（封印中：900。解禁するときは REQUIRED_DEFEATS に戻す）
 if (defeatedCount >= ENDING_THRESHOLD && companion2Data && companion2Btn) {
   companion2Btn.style.display = "flex";
   companion2Btn.onclick = () => {
@@ -2087,11 +2359,12 @@ async function selectEnemy(enemy, btn) {
   await sleep(500);
   
   bgVideo.pause();
+  // （音量はそのまま：選択演出の間に曲を小さくする処理は外した）  CRAER_AUDIO.bgmDuck(0.25)
   
   showScreen("transition");
   
   const tv = transitionVideo;
-  tv.muted = true;
+  tv.muted = !(window.CRAER_AUDIO && CRAER_AUDIO.on);   // 音が入っていれば、SOUND ON のときに鳴る
   tv.playsInline = true;
   tv.src = "select_sequence.mp4";
   tv.currentTime = 0;
@@ -2120,6 +2393,7 @@ async function selectEnemy(enemy, btn) {
   };
   
   tv.play().catch((err) => {
+    if (!tv.muted) { tv.muted = true; tv.play().catch(() => finish()); return; }   // 音つきが拒否されたら、無音で再生しなおす
     console.warn("演出動画失敗:", err);
     finish();
   });
@@ -2127,6 +2401,7 @@ async function selectEnemy(enemy, btn) {
 
 // ===== 敵画面 =====
 function showEnemyPage(enemy) {
+  libBgm();   // ★追加：敵紹介でも、図書館の曲（選択演出のあと、音量を戻す）
   libraryScreen.style.opacity = "1";
   libraryScreen.style.transition = "none";
   
@@ -2249,6 +2524,7 @@ folderButton.onclick = () => {
       Object.entries(fxFiles).forEach(([k, f]) => {
         if (/\.(mp4|webm)$/i.test(k)) fxVideos[k] = URL.createObjectURL(f);
         else if (/\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(k)) fxImages[k] = URL.createObjectURL(f);
+        else if (/\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(k)) fxImages[k] = URL.createObjectURL(f);   // 音（bgm / se 用）。画像と同じ入れ物に入れる（動画の並び順を変えないため）
       });
       
       const names = Object.keys(folderMap);
@@ -2284,6 +2560,8 @@ Object.entries(folder).forEach(([k, f]) => {
     videos[k] = URL.createObjectURL(f);
   } else if (/\.(jpg|jpeg|png|gif|webp|bmp|svg)$/i.test(k)) {
     images[k] = URL.createObjectURL(f);
+  } else if (/\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(k)) {
+    images[k] = URL.createObjectURL(f);   // 音（bgm / se 用）
   }
 });
 // effects の共通ファイルを足す。敵フォルダに同じ名前があれば、そちらを優先（敵のファイルを先に並べるので、先頭の動画の選び方も変わらない）
@@ -2822,7 +3100,8 @@ function parseSfxFile(text) {
   const data = { attack: null, defeat: null };
   if (!text) return data;
   const lines = text.split('\n');
-  let currentSection = null;
+  let currentSection = null, secSe = null;
+  const sfxSe = {};
   const attackList = [];
   const defeatList = [];
 
@@ -2830,17 +3109,26 @@ function parseSfxFile(text) {
     const line = rawLine.trim();
     if (!line) return;
     if (line.startsWith('#')) {
-      const tag = line.slice(1).trim().toUpperCase();
+      const hm = line.slice(1).trim().match(/^(\S+)(?:\s+@(\S+)(?:\s+([\d.]+))?)?/);   // 見出しに @音名 音量 を書くと、その見出しの擬音すべての初期の音になる
+      const tag = (hm ? hm[1] : '').toUpperCase();
+      secSe = hm && hm[2] ? hm[2] + (hm[3] ? ' ' + hm[3] : '') : null;
       if (tag === 'ATTACK') currentSection = 'attack';
       else if (tag === 'DEFEAT') currentSection = 'defeat';
       else if (/^TOUCH_(CALL|SFX[123])$/.test(tag)) { currentSection = 't:' + tag; (data.touch = data.touch || {})[tag] = []; }
       else currentSection = null;
       return;
     }
-    if (currentSection && currentSection.startsWith('t:')) { data.touch[currentSection.slice(2)].push(line); return; }
-    if (currentSection === 'attack') attackList.push(line);
-    else if (currentSection === 'defeat') defeatList.push(line);
+    if (!currentSection) return;
+    // 行末の「 @音名 音量」＝その擬音が出るときに鳴らす SE（例：くちゅくちゅ…♡ @kuchu.mp3 0.6）
+    let text = line, se = secSe;
+    const sm = line.match(/^(.*?)\s+@(\S+)(?:\s+([\d.]+))?\s*$/);
+    if (sm) { text = sm[1].trim(); se = sm[2] + (sm[3] ? ' ' + sm[3] : ''); }
+    if (se) sfxSe[text] = se;
+    if (currentSection.startsWith('t:')) { data.touch[currentSection.slice(2)].push(text); return; }
+    if (currentSection === 'attack') attackList.push(text);
+    else if (currentSection === 'defeat') defeatList.push(text);
   });
+  if (Object.keys(sfxSe).length) data.se = sfxSe;
 
   if (attackList.length > 0) data.attack = attackList;
   if (defeatList.length > 0) data.defeat = defeatList;
@@ -2920,6 +3208,12 @@ if (currentContext === 'STAGE' && currentStage) {
     if (currentContext === 'STAGE' && currentStage && /^(gauge|回復上限)\s*:/i.test(line)) {
       const g = parseFloat(line.slice(line.indexOf(':') + 1));
       if (g >= 0 && g <= 100) data.stages[currentStage]['GAUGE_CAP'] = g;
+      continue;
+    }
+    // ★追加：ステージの bgm。STAGE 見出しの次の行に書く  例: bgm: battle.mp3 0.6 ／ bgm: off
+    if (currentContext === 'STAGE' && currentStage && !currentEventObj && /^(bgm|se)\s*:/i.test(line)) {
+      const k = /^bgm/i.test(line) ? 'BGM' : 'SE', v = line.slice(line.indexOf(':') + 1).trim();
+      data.stages[currentStage][k] = (k === 'SE' && data.stages[currentStage][k]) ? data.stages[currentStage][k] + '|' + v : v;   // se は複数行書ける
       continue;
     }
     // ★追加：失敗表示  miss: miss.mp4 @50,50 ／ miss: off   STAGE・DEFAULT STAGE の見出しのすぐ下に書く
@@ -3121,6 +3415,10 @@ if (currentContext === 'STAGE' && currentStage) {
   currentAction.ui = val; currentEventObj.ui = val;
 } else if (key === 'css') {                    // ★追加
   currentAction.css = val; currentEventObj.css = val;
+} else if (key.toLowerCase() === 'bgm') {
+  currentAction.bgm = val; currentEventObj.bgm = val;   // ★追加：動作の中の bgm:
+} else if (key.toLowerCase() === 'se') {
+  currentAction.se = currentAction.se ? currentAction.se + '|' + val : val;   // ★追加：se:（同じ動作に複数書ける）
 } else if (key === 'touch') {
   currentAction.touch = val; currentEventObj.touch = val;
 } else if (key === 'goto') {
@@ -3133,6 +3431,23 @@ if (currentContext === 'STAGE' && currentStage) {
   }
   if (data.stages[DEF_STAGE_KEY]) { data.defaultStage = data.stages[DEF_STAGE_KEY]; delete data.stages[DEF_STAGE_KEY]; }
   return data;
+}
+
+// ★追加：ステージの bgm / se（ステージが変わったとき）と、動作の bgm / se を鳴らす
+if (window.CRAER_AUDIO) CRAER_AUDIO.gauge = () => gameState.pleasure;   // ゲージ連動のループが参照する
+function audioForAction(a) {
+  const A = window.CRAER_AUDIO; if (!A || !a) return;
+  try {
+    const st = gameState.parsedTimeline && gameState.parsedTimeline.stages[gameState.stage];
+    if (st && gameState.bgmStage !== gameState.stage) {   // ステージに入ったとき、1回だけ
+      gameState.bgmStage = gameState.stage;
+      if (st.BGM !== undefined && !gameState.recapKeepBgm) A.bgmSet(st.BGM, gameState.videoURLs);
+      if (st.SE) A.se(st.SE, gameState.videoURLs);
+    }
+    const keepBgm = gameState.recapKeepBgm;   // 戦闘の途中で挟む回想では、今の曲を変えない
+    if (a.bgm !== undefined && !keepBgm) A.bgmSet(a.bgm, gameState.videoURLs);
+    if (a.se) A.se(a.se, gameState.videoURLs);
+  } catch (e) { console.warn('音の処理で失敗:', e); }
 }
 
 function getCommandGuideText() {
@@ -3199,6 +3514,13 @@ window.addEventListener("resize",resizeCanvas);
 window.addEventListener("resize",updateVideoOffsetY);
 resizeCanvas();
 
+// ★追加：擬音が出るときの SE（擬音.txt の @音名）
+function onoSe(t) {
+  try {
+    const sp = gameState.sfxTexts && gameState.sfxTexts.se && gameState.sfxTexts.se[t];
+    if (sp && window.CRAER_AUDIO) CRAER_AUDIO.se(sp, gameState.videoURLs);
+  } catch (e) {}
+}
 function spawnOno(text, intensity = 1) {
   // ★追加：10個以上あったら新しく作らない
   const currentOnos = damageContainer.querySelectorAll('.shriftOno');
@@ -3212,6 +3534,7 @@ function spawnOno(text, intensity = 1) {
   el.style.left = (Math.random()*60+20)+"%";
   el.style.setProperty("--intensity",intensity);
   damageContainer.appendChild(el);
+  onoSe(text);
   setTimeout(()=>el.remove(),CONFIG.ONO_LIFETIME_MS);
 }
 function showMultipleOno(list, intensity=1){
@@ -3468,6 +3791,14 @@ function playEventVideo(eventData, eventName, onComplete = null) {
   gameState.curEvName = eventName;   // いま流れているイベント名（WAIT のループ中に HP が0になったか判定する用）
   const actions = eventData.actions || [];
   
+  // ★WAIT に recapPlay を書いた場合は、そのステージに入った時点で回想へ（WAIT の動画は最後がループするので、終わりを待たない）
+  if (eventName === 'WAIT' && recapPlayStr) {
+    stopContinuousShake();
+    handleEventSerifs(eventData);
+    playRecapSequence(recapPlayStr, () => { if (onComplete) onComplete(); });
+    return;
+  }
+  
   if (actions.length === 0) {
   stopContinuousShake();
   
@@ -3509,6 +3840,7 @@ if (actionIndex >= actions.length) {
 
     const currentAction = actions[actionIndex];
     actionIndex++;
+    audioForAction(currentAction);   // ★追加：bgm / se
 
     if (currentAction.damage !== undefined && !(currentAction.evideo && /(?:^|\s)h[\d.]+(?=\s|$)/i.test(currentAction.evideo))) applyDamage(parseFloat(currentAction.damage));   // ★追加：攻撃（ダメージ）。evideo に ヒット指定があれば、当たる瞬間に反映
     runPendingFade();   // ★追加：前の動画の fade: が残っていれば、この動画の頭で幕を出して消し始める
@@ -4132,9 +4464,10 @@ const efxList = [];
 let efxRun = false, efxLast = 0;
 function parseEvideo(v) {
   let t = String(v).trim().replace(/^file:\s*/i, '');   // file: は付けても付けなくてもよい
-  const o = { x: 50, y: 50, size: 0, speed: 1, hit: null, shake: 0, wait: false, a: null, b: null, name: '' };   // size 0＝横いっぱい
+  const o = { x: 50, y: 50, size: 0, speed: 1, hit: null, shake: 0, wait: false, sound: false, a: null, b: null, name: '' };   // size 0＝横いっぱい
   const take = (re, fn) => { const m = t.match(re); if (m) { fn(m); t = t.replace(re, ' '); } };
   take(/(?:^|\s)wait(?=\s|$)/i, () => o.wait = true);
+  take(/(?:^|\s)sound(?=\s|$)/i, () => o.sound = true);   // この演出の音を出す
   take(/(?:^|\s)shake(\d+)(?=\s|$)/i, m => o.shake = +m[1]);
   take(/(?:^|\s)h([\d.]+)(?=\s|$)/i, m => o.hit = parseFloat(m[1]));
   take(/(?:^|\s)x([\d.]+)(?=\s|$)/i, m => o.speed = parseFloat(m[1]));
@@ -4173,11 +4506,12 @@ function playEvideo(val, action, sid) {
   const kill = () => {
     if (e.done) return; e.done = true; fire();
     try { e.v.pause(); } catch (_) {}
+    if (window.CRAER_AUDIO) CRAER_AUDIO.fxStop(e.fx);
     e.v.remove(); e.c.remove();
     const i = efxList.indexOf(e); if (i >= 0) efxList.splice(i, 1);
   };
   const v = document.createElement('video');
-  v.muted = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = url;
+  v.muted = true; v.setAttribute('playsinline', ''); v.preload = 'auto'; v.src = url;   // 動画は無音。音は、下の fxPlay（Web Audio）で鳴らす
   const c = document.createElement('canvas'); c.width = EFX_W; c.height = EFX_W;
   c.style.cssText = 'left:' + o.x + '%;top:' + o.y + '%;width:' + (o.size ? o.size + 'px' : '100%') + ';';
   e.v = v; e.c = c; e.o = o; e.cx = c.getContext('2d', { willReadFrequently: true }); e.kill = kill;
@@ -4189,7 +4523,8 @@ function playEvideo(val, action, sid) {
   v.addEventListener('ended', kill);
   v.addEventListener('error', kill);
   efxLayer.append(v, c); efxList.push(e);
-  v.play().then(() => { setTimeout(fire, (o.hit || 0) * 1000 / (o.speed || 1)); }).catch(kill);
+  const startOk = () => { if (window.CRAER_AUDIO) e.fx = CRAER_AUDIO.fxPlay(url, o.a, o.b, o.speed, false); setTimeout(fire, (o.hit || 0) * 1000 / (o.speed || 1)); };
+  v.play().then(startOk).catch(kill);
   if (!efxRun) { efxRun = true; requestAnimationFrame(efxTick); }
 }
 function efxTick(n) {
@@ -4306,7 +4641,7 @@ const TFX_ON=true,TFX_DIR='assets/';
 const TFX_NAMES=['touch_fx1.mp4','touch_fx2.mp4','touch_fx3.mp4'],TFX_VID=TFX_ON?TFX_NAMES:null;
 // 敵フォルダに同名のmp4があればそれを使い、なければ TFX_DIR のものを使う（敵ごとに切り替わる）
 function tfxSrc(name){return(gameState.videoURLs&&gameState.videoURLs[name])||TFX_DIR+name;}
-let tVid=null,tVidAll=null,tCur=null,tCvLast=0;
+let tVid=null,tVidAll=null,tCur=null,tCvLast=0,tAud=null;   // tAud：触っている間の音（Web Audio）
 const tCv=document.createElement('canvas');tCv.className='t-vid';tCv.width=176;tCv.height=304;
 const tCx=tCv.getContext('2d',{willReadFrequently:true});
 if(TFX_VID){
@@ -4315,8 +4650,8 @@ if(TFX_VID){
 }
 // 3本のうち1本でも読めなければ、従来のCSS版に戻す（敵が替わって読めるようになれば復帰する）
 function tfxCheck(){if(!tVidAll)return;const bad=tVidAll.some(v=>v.dataset.bad);tVid=bad?null:tVidAll;tCv.style.display=bad?'none':'';if(bad)tCore.style.visibility='visible';}
-function vidShow(tier){if(!tVid)return;tVid.forEach((v,i)=>{if(i===tier-1){tCur=v;try{v.currentTime=0;}catch(_){}v.play().catch(()=>{});}else v.pause();});tCv.classList.add('on');}
-function vidHide(){if(!tVid)return;tCur=null;tCv.classList.remove('on');tVid.forEach(v=>v.pause());}
+function vidShow(tier){if(!tVid)return;tVid.forEach((v,i)=>{if(i===tier-1){tCur=v;try{v.currentTime=0;}catch(_){}v.play().catch(()=>{});if(window.CRAER_AUDIO){CRAER_AUDIO.fxStop(tAud);tAud=CRAER_AUDIO.fxPlay(v.dataset.s,0,null,1,true);}}else v.pause();});tCv.classList.add('on');}
+function vidHide(){if(!tVid)return;if(window.CRAER_AUDIO)CRAER_AUDIO.fxStop(tAud);tAud=null;tCur=null;tCv.classList.remove('on');tVid.forEach(v=>v.pause());}
 function vidFrame(n,x,y){
   tCv.style.left=x+'px';tCv.style.top=y+'px';
   if(!tCur||tCur.readyState<2||n-tCvLast<33)return;tCvLast=n;
@@ -4354,7 +4689,7 @@ function touchSet(v,quiet){
   B=null;if(touchSpec&&touchSpec.type==='bnd')bndStart();
   screenElem.classList.toggle('touch-on',!!touchSpec);
 }
-function tPick(k){const a=gameState.sfxTexts?.touch?.['TOUCH_'+k]||TC_DEF[k];return a[Math.floor(Math.random()*a.length)];}
+function tPick(k){const a=gameState.sfxTexts?.touch?.['TOUCH_'+k]||TC_DEF[k];const t=a[Math.floor(Math.random()*a.length)];onoSe(t);return t;}
 function tAdd(el,ms){tFx.appendChild(el);setTimeout(()=>el.remove(),ms);}
 function tPos(e){const r=screenElem.getBoundingClientRect(),k=r.width/screenElem.offsetWidth||1;return[(e.clientX-r.left)/k,(e.clientY-r.top)/k];}
 function tOnoShow(tier){
@@ -4741,7 +5076,10 @@ function defeat(){
   resultOverlay.style.display = "flex";
 
   const defeatEvent = gameState.parsedTimeline.DEFEAT;
-  const hasDefeatVideo = defeatEvent?.actions?.length > 0;
+  // DEFEAT に bgm: / se: だけを書いた場合は、動画として流さず、音だけ実行する
+  const defeatAudioOnly = !!(defeatEvent?.actions?.length && defeatEvent.actions.every(a => !a.video && (a.bgm !== undefined || a.se)));
+  if (defeatAudioOnly) defeatEvent.actions.forEach(a => audioForAction(a));
+  const hasDefeatVideo = defeatEvent?.actions?.length > 0 && !defeatAudioOnly;
 
 const continueLoop = () => {
   playEventVideo(getWaitEvent(), 'WAIT');
@@ -4801,6 +5139,7 @@ resultSub.onclick = () => {
     resultSub.style.display = "none";
     
     // ★ここから追加：goto: library と同じ停止処理
+    if (window.CRAER_AUDIO && !gameState.recapKeepBgm) CRAER_AUDIO.stop(0.5);   // 戦闘に戻る回想では、曲を止めない
     clearTimeout(gameState.enemyTimer);
     clearInterval(gameState.passiveTimer);
     clearInterval(gameState.attackTimerInterval);
@@ -4838,6 +5177,7 @@ resultSub.onclick = () => {
     }
     
     gameState.isRecapPlayback = false;
+    gameState.recapKeepBgm = false;
     
 // ★追加：復帰先が指定されていればそのSTAGEのWAITへ戻る
 if (gameState.recapReturnTo) {
@@ -5007,6 +5347,7 @@ function resetUIVariants() {
 // ★追加：goto: library と同じ停止処理を関数化
 function exitViaGotoLibrary(skipShowLibrary) {
   setCloseMode(false); // ★追加
+  if (window.CRAER_AUDIO) CRAER_AUDIO.stop(0.5);   // ★追加：bgm を止める
   clearTimeout(gameState.enemyTimer);
   clearInterval(gameState.passiveTimer);
   clearInterval(gameState.attackTimerInterval);
@@ -5050,6 +5391,7 @@ function exitViaGotoLibrary(skipShowLibrary) {
   gameState.pleasure = 0; 
   gameState.pendingFade = null;
   gameState.uiTouchOff = false;
+  gameState.bgmStage = null; if (window.CRAER_AUDIO) { CRAER_AUDIO.stop(0.3); CRAER_AUDIO.syncMedia(); }   // ★追加：戦闘の開始で、前の曲を止める／動画の音を戦闘用に戻す
   initEnemyHp();
   const stageKeys = Object.keys(gameState.parsedTimeline.stages);
   gameState.stage = stageKeys.length > 0 ? stageKeys[0] : "1";
@@ -5233,6 +5575,7 @@ function parseRecapTarget(recapStr) {
 // ★追加：回想を自動連続再生
 function playRecapSequence(recapPlayStr, onComplete) {
   const { indices, returnTo, returnPleasure } = parseRecapTarget(recapPlayStr); // ★追加
+  gameState.recapKeepBgm = !!returnTo;   // 戦闘に戻る回想の間は、BGMを変えない
   const scenes = gameState.defeatedScenes || [];
   
   // 有効なインデックスだけ抽出
@@ -5247,6 +5590,7 @@ function playRecapSequence(recapPlayStr, onComplete) {
 // 対象なし → そのまま戻る
 if (targets.length === 0) {
   console.warn("回想対象がありません:", recapPlayStr);
+  gameState.recapKeepBgm = false;
   gameState.recapSavedBattle = null; // ★追加：念のためクリア
   if (returnTo) {
     gameState.recapReturnTo = returnTo;
