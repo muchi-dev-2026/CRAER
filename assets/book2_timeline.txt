@@ -2,7 +2,7 @@
 # 【全体イベント】
 # ==========================================
 APPEAR:
-bgm:endbattle.mp3 0.4
+bgm:endbattle.mp3
 video: 0-5
 tag: app_b1
 
