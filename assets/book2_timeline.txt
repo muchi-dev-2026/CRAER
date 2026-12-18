@@ -254,10 +254,9 @@ pleasure: =0
 ui: hide
 
 video: file:kaiso.mp4 0-0 ホールド1
-bgm: endtrue.mp3 0.4
+bgm: endtrue.mp3
 
 video: file:kaiso.mp4 0-88
-#bgm: endtrue.mp3 0.4
 nextStage: WIN2
 
 
