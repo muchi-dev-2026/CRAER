@@ -1044,16 +1044,34 @@ html,body{width:100%;height:100%;background:#020005;color:#f0d0e8;font-family:'R
 #lib_recapCC {
   top: 50px;
 }
-/* ★追加：音の ON/OFF ボタン（CCと同じ位置。図書館と敵紹介の画面だけ表示） */
+/* ★追加：音の ON/OFF ボタン（♪。左上、SKIP と同じ高さ。図書館と敵紹介の画面だけ表示） */
 #lib_audioToggle {
-  top: 50px;
+  top: 10px;
+  right: auto;
+  left: 10px;
   display: none;
-  padding: 5px 9px;
-  font-size: 10px;
-  letter-spacing: 1px;
+  padding: 5px 10px;
+  font-size: 14px;
+  line-height: 16px;
+  letter-spacing: 0;
+  box-sizing: border-box;
+  height: 28px;
+}
+#lib_audioToggle { font-size: 14px; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(255, 230, 242, 0.35); }
+#lib_audioToggle.on { border-color: #ff69b4; }
+#lib_audioToggle:not(.on) { color: rgba(255, 230, 242, 0.85); }
+#lib_audioToggle:not(.on)::after {   /* OFF：斜線を重ねる */
+  content: ""; position: absolute; left: 28%; right: 28%; top: 50%; height: 1.5px;
+  background: rgba(255, 105, 180, 0.9); transform: rotate(-45deg);
 }
 body:has(#lib_libraryScreen.active) #lib_audioToggle,
 body:has(#lib_enemyScreen.active) #lib_audioToggle {
+  display: block;
+}
+/* ★追加：SKIP ボタンは、図書館と戦闘中（← 戻る / close）だけ表示する */
+#lib_skipToggle { display: none; }
+body:has(#lib_libraryScreen.active) #lib_skipToggle,
+body:has(#game[style*="display: flex"]) #lib_skipToggle {
   display: block;
 }
 
@@ -1435,7 +1453,7 @@ body:has(#lib_enemyScreen.active) #lib_audioToggle {
 <div id="freeNav"><button id="btnPrev" type="button">◀</button><button id="btnNext" type="button">▶</button></div>
 <button id="lib_skipToggle" class="lib_skipToggle">SKIP OFF</button>
 <button id="lib_recapCC" class="lib_skipToggle" style="display: none; top: 50px;">CC OFF</button>
-<button id="lib_audioToggle" class="lib_skipToggle">SOUND OFF</button>
+<button id="lib_audioToggle" class="lib_skipToggle" aria-label="SOUND" title="SOUND">♪</button>
     
     <!-- ⓪ イントロ画面 -->
   <div id="lib_introScreen" class="lib_screen active">
@@ -1822,6 +1840,7 @@ function readFileText(file){
 }
 // ===== 音（bgm: ／ se: ／ 動画の音）=====
 // 初期は OFF（右上の SOUND ボタンで ON。設定は端末に保存）。OFF の間は、何も鳴らさない。
+//   bgm: bgm/ 音量 ／ bgm: a.mp3,b.mp3 音量   ランダム（フォルダ内の曲／カンマ区切り）。戦闘ごとに1曲を選び、その曲をループ
 //   bgm: 曲名 音量                      戦闘曲。1曲だけ。同じ曲名なら続く／違う曲ならクロスフェード／bgm: off で止める
 //   se: 音名 音量                       単発（その動作の開始で1回。ステージ見出しの下なら、ステージに入ったとき1回）
 //   se: 音名 音量 loop                  途切れずにループ
@@ -1830,7 +1849,7 @@ function readFileText(file){
 //   メイン動画は、音が入っていれば、SOUND ON のときに鳴る（音つきで再生するのは、この1本だけ）
 //   evideo・touch_fx の動画ファイルは、動画を無音にして、音だけを Web Audio で鳴らす（音声トラックがなければ無音）
 window.CRAER_AUDIO = (() => {
-  const A = { on: false, ctx: null, master: null, bgm: null, want: null, buffers: {}, loops: {}, gauge: null, listeners: [] };
+  const A = { on: false, ctx: null, master: null, bgm: null, want: null, buffers: {}, loops: {}, picks: {}, gauge: null, listeners: [] };
   try { A.on = localStorage.getItem('craer_sound') === '1'; } catch (e) {}
   function ensure() {
     if (A.ctx) return A.ctx;
@@ -1874,8 +1893,19 @@ window.CRAER_AUDIO = (() => {
   A.bgmSet = (spec, urls, silent) => {   // silent：ファイルがなくても、画面に表示しない（図書館の曲用）
     spec = String(spec || '').trim(); if (!spec) return;
     if (/^(off|stop)$/i.test(spec)) { A.want = null; applyBgm(); return; }
-    const t = spec.split(/\s+/), url = urls && urls[t[0]];
-    if (!url) { notify('BGM のファイルが見つかりません: ' + t[0]); return; }
+    const t = spec.split(/\s+/);
+    let name = t[0];
+    // ランダム：「bgm/」（フォルダ内の曲）か、「a.mp3,b.mp3」（カンマ区切り）。戦闘ごとに1曲を選び、その戦闘のあいだは同じ曲
+    if (/\/$/.test(name) || name.indexOf(',') >= 0) {
+      let list = name.indexOf(',') >= 0 ? name.split(',').map(x => x.trim()).filter(Boolean)
+        : Object.keys(urls || {}).filter(k => k.startsWith(name) && /\.(mp3|m4a|aac|ogg|opus|wav|flac)$/i.test(k));
+      list = list.filter(k => urls && urls[k]);
+      if (!list.length) { notify('BGM の曲が見つかりません: ' + name); return; }
+      if (!A.picks[t[0]] || list.indexOf(A.picks[t[0]]) < 0) A.picks[t[0]] = list[Math.floor(Math.random() * list.length)];
+      name = A.picks[t[0]];
+    }
+    const url = urls && urls[name];
+    if (!url) { notify('BGM のファイルが見つかりません: ' + name); return; }
     if (silent && A.bad && A.bad[url]) return;
     A.want = { url, vol: t[1] !== undefined ? num(t[1]) : 1, silent: !!silent };
     applyBgm();
@@ -1992,11 +2022,17 @@ window.CRAER_AUDIO = (() => {
   A.bgmDuck = (f) => { if (A.bgm && A.bgm.g && A.want) ramp(A.bgm.g, A.want.vol * f, 0.4); };   // 曲を、一時的に小さくする（bgmSet で戻る）
   A.stop = (fade, keepUrl) => {   // bgm とループをすべて止める（戦闘の開始・図書館に戻るとき）。keepUrl の曲は、止めない
     A.fxSet.forEach(h => A.fxStop(h));
+    A.picks = {};   // ランダム BGM の選び直し（次の戦闘で、また選ぶ）
     if (!(keepUrl && A.want && A.want.url === keepUrl)) { A.want = null; stopPlayer(fade === undefined ? 0.5 : fade); }
     Object.keys(A.loops).forEach(k => stopRun(A.loops[k], 0.3)); A.loops = {};
   };
   // メイン動画の音：SOUND ON のときだけ鳴らす
-  function syncMedia() { const v = document.getElementById('video'); if (v) v.muted = !A.on; }
+  // メイン動画：SOUND ON で、戦闘画面（#game）が見えているときだけ、音を出す
+  // （図書館に戻ったあとで、裏の動画が再生を続けても、音が漏れないようにする）
+  function gameVisible() { const g = document.getElementById('game'); return !!g && getComputedStyle(g).display !== 'none'; }
+  function syncMedia() { const v = document.getElementById('video'); if (v) v.muted = !(A.on && gameVisible()); }
+  A.syncMedia = syncMedia;
+  (function () { const v = document.getElementById('video'); if (v) { v.addEventListener('play', syncMedia); v.addEventListener('playing', syncMedia); } })();
   A.setOn = (v) => {
     A.on = !!v;
     try { localStorage.setItem('craer_sound', A.on ? '1' : '0'); } catch (e) {}
@@ -2018,7 +2054,7 @@ window.CRAER_AUDIO = (() => {
 })();
 const audioToggleBtn = document.getElementById("lib_audioToggle");
 function refreshAudioBtn() {
-  audioToggleBtn.textContent = CRAER_AUDIO.on ? "SOUND ON" : "SOUND OFF";
+  audioToggleBtn.textContent = "♪";   // ON：ピンクに光る／OFF：打ち消し線で暗い
   audioToggleBtn.classList.toggle("on", CRAER_AUDIO.on);
 }
 audioToggleBtn.onclick = () => { CRAER_AUDIO.setOn(!CRAER_AUDIO.on); refreshAudioBtn(); };
@@ -2156,6 +2192,15 @@ async function showStartScreen() {
 // ===== 図書館画面 =====
 async function showLibrary() {
   startBgVideo.pause();
+  // ★追加：戦闘の残り処理を止める。pause() のあと、WAIT のループ処理が、再生を再開してしまうため
+  if (window.idx && window.idx.gameState) {
+    const g = window.idx.gameState;
+    g.playSessionId = (g.playSessionId || 0) + 1;   // 予約済みの処理（ループ再生など）を、すべて無効にする
+    clearTimeout(g.enemyTimer); clearInterval(g.passiveTimer); clearInterval(g.attackTimerInterval); clearInterval(g.defeatLoopTimer);
+    g.enemyTimer = g.passiveTimer = g.attackTimerInterval = g.defeatLoopTimer = null;
+    g.currentClip = null;
+  }
+  { const mv = document.getElementById('video'); if (mv) { try { mv.pause(); } catch (e) {} mv.muted = true; } }   // ★追加：戦闘動画を止めて、無音にする
   if (window.CRAER_AUDIO) { CRAER_AUDIO.stop(0.5, LIB_BGM_URL); libBgm(); }   // ★追加：戦闘の bgm を止めて、図書館の曲を流す
   if (window.idx && window.idx.gameState) { window.idx.gameState.freePlay = false; window.idx.gameState.noDefeatRecord = false; }
   if (typeof freeNav !== 'undefined' && freeNav) freeNav.style.display = 'none';
@@ -3390,10 +3435,11 @@ function audioForAction(a) {
     const st = gameState.parsedTimeline && gameState.parsedTimeline.stages[gameState.stage];
     if (st && gameState.bgmStage !== gameState.stage) {   // ステージに入ったとき、1回だけ
       gameState.bgmStage = gameState.stage;
-      if (st.BGM !== undefined) A.bgmSet(st.BGM, gameState.videoURLs);
+      if (st.BGM !== undefined && !gameState.recapKeepBgm) A.bgmSet(st.BGM, gameState.videoURLs);
       if (st.SE) A.se(st.SE, gameState.videoURLs);
     }
-    if (a.bgm !== undefined) A.bgmSet(a.bgm, gameState.videoURLs);
+    const keepBgm = gameState.recapKeepBgm;   // 戦闘の途中で挟む回想では、今の曲を変えない
+    if (a.bgm !== undefined && !keepBgm) A.bgmSet(a.bgm, gameState.videoURLs);
     if (a.se) A.se(a.se, gameState.videoURLs);
   } catch (e) { console.warn('音の処理で失敗:', e); }
 }
@@ -3738,6 +3784,14 @@ function playEventVideo(eventData, eventName, onComplete = null) {
   const sessionId = ++gameState.playSessionId;
   gameState.curEvName = eventName;   // いま流れているイベント名（WAIT のループ中に HP が0になったか判定する用）
   const actions = eventData.actions || [];
+  
+  // ★WAIT に recapPlay を書いた場合は、そのステージに入った時点で回想へ（WAIT の動画は最後がループするので、終わりを待たない）
+  if (eventName === 'WAIT' && recapPlayStr) {
+    stopContinuousShake();
+    handleEventSerifs(eventData);
+    playRecapSequence(recapPlayStr, () => { if (onComplete) onComplete(); });
+    return;
+  }
   
   if (actions.length === 0) {
   stopContinuousShake();
@@ -5079,7 +5133,7 @@ resultSub.onclick = () => {
     resultSub.style.display = "none";
     
     // ★ここから追加：goto: library と同じ停止処理
-    if (window.CRAER_AUDIO) CRAER_AUDIO.stop(0.5);
+    if (window.CRAER_AUDIO && !gameState.recapKeepBgm) CRAER_AUDIO.stop(0.5);   // 戦闘に戻る回想では、曲を止めない
     clearTimeout(gameState.enemyTimer);
     clearInterval(gameState.passiveTimer);
     clearInterval(gameState.attackTimerInterval);
@@ -5117,6 +5171,7 @@ resultSub.onclick = () => {
     }
     
     gameState.isRecapPlayback = false;
+    gameState.recapKeepBgm = false;
     
 // ★追加：復帰先が指定されていればそのSTAGEのWAITへ戻る
 if (gameState.recapReturnTo) {
@@ -5330,7 +5385,7 @@ function exitViaGotoLibrary(skipShowLibrary) {
   gameState.pleasure = 0; 
   gameState.pendingFade = null;
   gameState.uiTouchOff = false;
-  gameState.bgmStage = null; if (window.CRAER_AUDIO) CRAER_AUDIO.stop(0.3);   // ★追加：戦闘の開始で、前の曲を止める
+  gameState.bgmStage = null; if (window.CRAER_AUDIO) { CRAER_AUDIO.stop(0.3); CRAER_AUDIO.syncMedia(); }   // ★追加：戦闘の開始で、前の曲を止める／動画の音を戦闘用に戻す
   initEnemyHp();
   const stageKeys = Object.keys(gameState.parsedTimeline.stages);
   gameState.stage = stageKeys.length > 0 ? stageKeys[0] : "1";
@@ -5514,6 +5569,7 @@ function parseRecapTarget(recapStr) {
 // ★追加：回想を自動連続再生
 function playRecapSequence(recapPlayStr, onComplete) {
   const { indices, returnTo, returnPleasure } = parseRecapTarget(recapPlayStr); // ★追加
+  gameState.recapKeepBgm = !!returnTo;   // 戦闘に戻る回想の間は、BGMを変えない
   const scenes = gameState.defeatedScenes || [];
   
   // 有効なインデックスだけ抽出
@@ -5528,6 +5584,7 @@ function playRecapSequence(recapPlayStr, onComplete) {
 // 対象なし → そのまま戻る
 if (targets.length === 0) {
   console.warn("回想対象がありません:", recapPlayStr);
+  gameState.recapKeepBgm = false;
   gameState.recapSavedBattle = null; // ★追加：念のためクリア
   if (returnTo) {
     gameState.recapReturnTo = returnTo;
