@@ -2,9 +2,15 @@
 # 【全体イベント】
 # ==========================================
 APPEAR:
+bgm:endbattle.mp3 0.4
+video: 0-5
+tag: app_b1
+
 video: 0-5
 tag: app_b2
 
+video: 0-5
+tag: app_b3
 
 # ==========================================
 # 【B0】通常戦闘 / チャージ0
@@ -16,11 +22,21 @@ video: 0-5
 tag: b0_wait
 
 ENEMY_ATTACK:
-video: 10-14.5
-pleasure: +20
-sfxCount: 1
-recapPlay: 8-10 > LOSE_1 =50
-tag: b0_atk
+video: file:at.mp4 14-24 ホールド1
+tag: b0_sw4
+pleasure: +30
+
+video: file:up.mp4
+
+video: 15-20
+tag: b0_rev
+
+#video: 10-14.5
+#pleasure: +20
+#sfxCount: 1
+#recapPlay: 8-10 > LOSE_1 =50
+#tag: b0_atk
+
 
 COMMAND_GUIDE:
 
@@ -65,7 +81,17 @@ BUTTON3:
 video: 10-14.5 ホールド2
 pleasure: +15
 tag: b0_hs
+#nextStage: alldef10 B1R
 nextStage: B1
+
+# ==========================================
+# 回想専用（B0 → 敗北10以上のときだけ入る）
+# ==========================================
+STAGE B1R
+
+WAIT:
+video: 14-15
+recapPlay: 8-10 > B1 =50
 
 
 # ==========================================
@@ -189,6 +215,7 @@ tag: b3_store
 # 【WIN】終焉：右上の close で物語を閉じる
 # ==========================================
 STAGE WIN
+bgm: off
 
 WAIT:
 video: 0-5
@@ -221,13 +248,16 @@ CLOSE:
 video: 0-5
 tag: win_close
 
-video: file:kaiso.mp4 63-65 ホールド3
+video: 25.5-31
 close: off
 pleasure: =0
 ui: hide
 
-video: file:kaiso.mp4 0-79 ホールド2
-video: file:kaiso.mp4 79-82
+video: file:kaiso.mp4 0-0 ホールド1
+bgm: endtrue.mp3 0.4
+
+video: file:kaiso.mp4 0-88
+#bgm: endtrue.mp3 0.4
 nextStage: WIN2
 
 
@@ -239,30 +269,30 @@ command
 hide
 
 WAIT:
-video: file:kaiso.mp4 82-86
+video: file:kaiso.mp4 88-92
 ui: command_only
 css: kaiso_choice_v
 pleasure: =0
 tag: s1b5_w1
 
 ENEMY_ATTACK:
-video: file:kaiso.mp4 82-86
+video: file:kaiso.mp4 88-92
 pleasure: =0
 
 COMMAND_GUIDE:
 
 BUTTON1:
-video: file:kaiso.mp4 86-90
+video: file:kaiso.mp4 92-96
 video: 0-0
 goto: END1
 
 BUTTON2:
-video: file:kaiso.mp4 91.5-96 ホールド5
+video: file:kaiso.mp4 96.5-102 ホールド5
 video: 0-0
 goto: END2
 
 BUTTON3:
-video: file:kaiso.mp4 62-68
+video: 25.5-31
 video: 0-0
 goto: END3
 
