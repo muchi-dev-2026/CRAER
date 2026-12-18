@@ -215,6 +215,7 @@ tag: b3_store
 # ==========================================
 STAGE WIN
 bgm: off
+se: stop
 
 WAIT:
 video: 0-5
