@@ -190,6 +190,121 @@ body {
   color: #353535;
 }
 
+/* SOUND ARCHIVE */
+
+.music-panel {
+  margin-top: 26px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.track-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.track-tab {
+  height: 34px;
+  border: 1px solid #e2e2e2;
+  background: #ffffff;
+  color: #555555;
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+
+.track-tab.is-active {
+  background: #171717;
+  color: #ffffff;
+  border-color: #171717;
+}
+
+.player-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+}
+
+.play-btn,
+.lyrics-btn {
+  height: 34px;
+  padding: 0 12px;
+  border: 1px solid #dcdcdc;
+  background: #ffffff;
+  color: #202020;
+  font-family: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.player-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.track-title {
+  font-size: 12px;
+  color: #222222;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 6px;
+}
+
+.time-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#seekBar {
+  flex: 1;
+  accent-color: #202020;
+  cursor: pointer;
+}
+
+.time-text {
+  font-family: "Courier New", monospace;
+  font-size: 10px;
+  color: #666666;
+  font-variant-numeric: tabular-nums;
+}
+
+.lyrics-drawer {
+  margin-top: 10px;
+  padding: 16px 14px;
+  border: 1px solid var(--line);
+  background: #ffffff;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.lyrics-section-label {
+  font-family: "Courier New", monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: #888888;
+  margin: 12px 0 4px;
+}
+
+.lyrics-section-label:first-child {
+  margin-top: 0;
+}
+
+.lyrics-line {
+  font-size: 12.5px;
+  line-height: 2;
+  color: #303030;
+}
+
 /* ERODE LOG */
 
 .erode-log {
@@ -513,6 +628,37 @@ body.skip-anim .media-frame video {
       この話は終わりです。初めてゲームを作ったけど、なかなか面白かったです。初めてにしては頑張った。敵を作ってくれた人、いるのかな？ わからないけど、まぁいいか……。
     </p>
 
+    <!-- BOSS VOCAL ARCHIVE -->
+    <section class="music-panel reveal delay-4" id="musicArchive" aria-label="ラスボス楽曲アーカイブ">
+      <div class="erode-log-title">[ SOUND ARCHIVE ]</div>
+      <div class="erode-log-subtitle">ラスボス楽曲・歌詞</div>
+
+      <div class="track-tabs" role="tablist">
+        <button type="button" class="track-tab is-active" data-track="battle" role="tab" aria-selected="true">
+          戦闘中
+        </button>
+        <button type="button" class="track-tab" data-track="ending" role="tab" aria-selected="false">
+          撃破後
+        </button>
+      </div>
+
+      <div class="player-box">
+        <button type="button" class="play-btn" id="playToggle" aria-label="再生">▶</button>
+        <div class="player-meta">
+          <div class="track-title" id="trackTitle">ラスボス戦闘中（Vocal）</div>
+          <div class="time-row">
+            <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" aria-label="再生位置">
+            <span class="time-text" id="timeText">0:00 / 0:00</span>
+          </div>
+        </div>
+        <button type="button" class="lyrics-btn" id="lyricsToggle" aria-expanded="false">歌詞</button>
+      </div>
+
+      <div class="lyrics-drawer" id="lyricsDrawer" hidden>
+        <div class="lyrics-body" id="lyricsBody"></div>
+      </div>
+    </section>
+
     <!-- ERODE LOG -->
     <section class="erode-log reveal delay-5" id="erodeLog">
 
@@ -680,7 +826,6 @@ body.skip-anim .media-frame video {
       }
 
       const progress = Math.min(1, (now - startTime) / duration);
-      // easeOutQuart
       const eased = 1 - Math.pow(1 - progress, 4);
 
       targets.forEach((el) => {
@@ -700,7 +845,6 @@ body.skip-anim .media-frame video {
     requestAnimationFrame(tick);
   };
 
-  // ログが画面内に入ったらカウント開始
   const logSection = document.getElementById('erodeLog');
   if (!prefersReduced && 'IntersectionObserver' in window && logSection) {
     const observer = new IntersectionObserver((entries) => {
@@ -715,12 +859,198 @@ body.skip-anim .media-frame video {
     observer.observe(logSection);
   }
 
-  // 画面タップ（リンク以外）で演出をスキップ
   document.addEventListener('click', (e) => {
-    if (e.target.closest('a')) return;
+    if (e.target.closest('a, #musicArchive')) return;
     document.body.classList.add('skip-anim');
     finishAllCounts();
   }, { once: true });
+})();
+</script>
+
+<script>
+// BGM：図書館の ♪（SOUND ON）にしている人にだけ流す。ボーカル再生時は停止
+(() => {
+  const END_BGM = "./assets/library.mp3";
+  const END_VOL = 0.4;
+  let on = false;
+  try { on = localStorage.getItem('craer_sound') === '1'; } catch (e) {}
+  if (!on) return;
+  const a = new Audio(END_BGM);
+  a.loop = true; a.volume = 0; a.preload = 'auto';
+  let started = false;
+  let mutedByVocal = false;
+
+  const fadeIn = () => {
+    const t0 = performance.now();
+    const step = (now) => {
+      if (mutedByVocal) return;
+      const p = Math.min(1, (now - t0) / 2000);
+      a.volume = END_VOL * p;
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+
+  const start = () => {
+    if (started || mutedByVocal) return;
+    a.play().then(() => { started = true; fadeIn(); }).catch(() => {});
+  };
+
+  window.addEventListener('craer:vocal-play', () => {
+    mutedByVocal = true;
+    a.pause();
+  });
+
+  start();
+  const once = () => { start(); };
+  document.addEventListener('pointerdown', once, { once: true });
+  document.addEventListener('touchend', once, { once: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) a.pause();
+    else if (started && !mutedByVocal) a.play().catch(() => {});
+  });
+})();
+</script>
+
+<script>
+// ラスボスボーカル曲プレイヤー＆歌詞表示
+(() => {
+  const TRACKS = {
+    battle: {
+      title: 'ラスボス戦闘中（Vocal）',
+      src: './assets/endbattle.mp3',
+      sections: [
+        { tag: '[Intro]', lines: ['静かな書庫に', '残る君の声', '何度頁をめくっても', 'あの日に帰らせない'] },
+        { tag: '[Verse]', lines: ['この手を伸ばすたび', '君は君でなくなって', '君もこの物語の中', '結末は変えさせない'] },
+        { tag: '[Chorus]', lines: ['だからこの世界を蝕んだ', '頁の中の君へ', '君を蝕むとしても', 'この願いが叶うように', '真っ黒な扉の向こう', '君は何を見るだろう', '救えなかったその未来は', '今、あなたを誘う'] },
+        { tag: '[Outro]', lines: ['物語の中は', '変えさせない', 'どうか、このままで——'] }
+      ]
+    },
+    ending: {
+      title: 'ラスボス撃破後エンディング（Vocal）',
+      src: './assets/endtrue.mp3',
+      sections: [
+        { tag: '[Intro]', lines: ['静かな書庫に', '残る君の声', '何度頁をめくっても', 'あの日に帰れない'] },
+        { tag: '[Verse]', lines: ['その手を伸ばすたび', '君は君でなくなって', '僕もこの物語の中', '結末を変えられない'] },
+        { tag: '[Chorus]', lines: ['だからこの世界を創った', '頁の外の誰かへ', '僕を蝕むとしても', 'この願いが届くように', '白紙の扉の向こう', '君は何を見るだろう', '救えなかったその未来を', '今、あなたに託す'] },
+        { tag: '[Outro]', lines: ['物語の中では', '変えられないから', 'どうか、その先を——'] }
+      ]
+    }
+  };
+
+  let currentKey = 'battle';
+  const audio = new Audio();
+  audio.preload = 'metadata';
+
+  const tabs = document.querySelectorAll('.track-tab');
+  const playBtn = document.getElementById('playToggle');
+  const lyricsBtn = document.getElementById('lyricsToggle');
+  const drawer = document.getElementById('lyricsDrawer');
+  const lyricsBody = document.getElementById('lyricsBody');
+  const trackTitle = document.getElementById('trackTitle');
+  const seekBar = document.getElementById('seekBar');
+  const timeText = document.getElementById('timeText');
+
+  const fmt = (sec) => {
+    if (!Number.isFinite(sec) || sec < 0) return '0:00';
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${String(s).padStart(2, '0')}`;
+  };
+
+  const renderLyrics = (track) => {
+    lyricsBody.innerHTML = '';
+    track.sections.forEach((sec) => {
+      const label = document.createElement('div');
+      label.className = 'lyrics-section-label';
+      label.textContent = sec.tag;
+      lyricsBody.appendChild(label);
+
+      sec.lines.forEach((line) => {
+        const p = document.createElement('div');
+        p.className = 'lyrics-line';
+        p.textContent = line;
+        lyricsBody.appendChild(p);
+      });
+    });
+  };
+
+  const loadTrack = (key, autoplay = false) => {
+    currentKey = key;
+    const track = TRACKS[key];
+    tabs.forEach((t) => {
+      const active = t.dataset.track === key;
+      t.classList.toggle('is-active', active);
+      t.setAttribute('aria-selected', String(active));
+    });
+    trackTitle.textContent = track.title;
+    renderLyrics(track);
+    audio.src = track.src;
+    audio.load();
+    seekBar.value = 0;
+    timeText.textContent = '0:00 / 0:00';
+    playBtn.textContent = '▶';
+    playBtn.setAttribute('aria-label', '再生');
+    if (autoplay) {
+      window.dispatchEvent(new Event('craer:vocal-play'));
+      audio.play().catch(() => {});
+    }
+  };
+
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => loadTrack(tab.dataset.track, !audio.paused));
+  });
+
+  playBtn.addEventListener('click', () => {
+    if (audio.paused) {
+      window.dispatchEvent(new Event('craer:vocal-play'));
+      audio.play().catch(() => {});
+      drawer.hidden = false;
+      lyricsBtn.setAttribute('aria-expanded', 'true');
+    } else {
+      audio.pause();
+    }
+  });
+
+  lyricsBtn.addEventListener('click', () => {
+    const nextHidden = !drawer.hidden;
+    drawer.hidden = nextHidden;
+    lyricsBtn.setAttribute('aria-expanded', String(!nextHidden));
+  });
+
+  audio.addEventListener('play', () => {
+    playBtn.textContent = '❚❚';
+    playBtn.setAttribute('aria-label', '一時停止');
+  });
+
+  audio.addEventListener('pause', () => {
+    playBtn.textContent = '▶';
+    playBtn.setAttribute('aria-label', '再生');
+  });
+
+  audio.addEventListener('loadedmetadata', () => {
+    timeText.textContent = `0:00 / ${fmt(audio.duration)}`;
+  });
+
+  audio.addEventListener('timeupdate', () => {
+    if (!audio.duration) return;
+    seekBar.value = String((audio.currentTime / audio.duration) * 100);
+    timeText.textContent = `${fmt(audio.currentTime)} / ${fmt(audio.duration)}`;
+  });
+
+  seekBar.addEventListener('input', () => {
+    if (!audio.duration) return;
+    audio.currentTime = (Number(seekBar.value) / 100) * audio.duration;
+  });
+
+  audio.addEventListener('ended', () => {
+    playBtn.textContent = '▶';
+    if (currentKey === 'battle') {
+      loadTrack('ending', true);
+    }
+  });
+
+  loadTrack('battle', false);
 })();
 </script>
 
