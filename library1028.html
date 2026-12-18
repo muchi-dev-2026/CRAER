@@ -1727,7 +1727,8 @@ async function loadCompanion() {
       timelineText,
       serifText,
       videoURLs: {
-    "battle.mp4": "assets/book_battle.mp4"
+    "battle.mp4": "assets/book_battle.mp4",
+    "library.mp3": "assets/library.mp3"   // ★追加：book の曲（タイムラインの bgm: で使う名前 → assets 内のファイル）
   },
   imageURLs: {
     "chara.png": "assets/book_chara.png",
@@ -2358,7 +2359,7 @@ async function selectEnemy(enemy, btn) {
   await sleep(500);
   
   bgVideo.pause();
-  if (window.CRAER_AUDIO) CRAER_AUDIO.bgmDuck(0.25);   // ★追加：選択演出の間は、曲を小さくする
+  // （音量はそのまま：選択演出の間に曲を小さくする処理は外した）  CRAER_AUDIO.bgmDuck(0.25)
   
   showScreen("transition");
   
