@@ -1842,7 +1842,7 @@ function readFileText(file){
   });
 }
 // ===== 音（bgm: ／ se: ／ 動画の音）=====
-// 初期は OFF（右上の SOUND ボタンで ON。設定は端末に保存）。OFF の間は、何も鳴らさない。
+// 初期は ON（♪ボタンで OFF にできる。設定は端末に保存）。OFF の間は、何も鳴らさない。
 //   bgm: bgm/ 音量 ／ bgm: a.mp3,b.mp3 音量   ランダム（フォルダ内の曲／カンマ区切り）。戦闘ごとに1曲を選び、その曲をループ
 //   bgm: 曲名 音量                      戦闘曲。1曲だけ。同じ曲名なら続く／違う曲ならクロスフェード／bgm: off で止める
 //   se: 音名 音量                       単発（その動作の開始で1回。ステージ見出しの下なら、ステージに入ったとき1回）
@@ -1853,7 +1853,7 @@ function readFileText(file){
 //   evideo・touch_fx の動画ファイルは、動画を無音にして、音だけを Web Audio で鳴らす（音声トラックがなければ無音）
 window.CRAER_AUDIO = (() => {
   const A = { on: false, ctx: null, master: null, bgm: null, want: null, buffers: {}, loops: {}, picks: {}, gauge: null, listeners: [] };
-  try { A.on = localStorage.getItem('craer_sound') === '1'; } catch (e) {}
+  try { A.on = localStorage.getItem('craer_sound') !== '0'; } catch (e) { A.on = true; }   // 初期は ON（♪で OFF にした人だけ、保存された '0' で OFF のまま）
   function ensure() {
     if (A.ctx) return A.ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
