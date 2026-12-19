@@ -2205,6 +2205,7 @@ async function showLibrary() {
     clearTimeout(g.enemyTimer); clearInterval(g.passiveTimer); clearInterval(g.attackTimerInterval); clearInterval(g.defeatLoopTimer);
     g.enemyTimer = g.passiveTimer = g.attackTimerInterval = g.defeatLoopTimer = null;
     g.currentClip = null;
+    g.battleStarted = false; g.battleEnded = false;   // ★追加：敗北後に図書館へ戻ると SKIP が「戻る」のままになるため、戦闘状態を戻す
   }
   { const mv = document.getElementById('video'); if (mv) { try { mv.pause(); } catch (e) {} mv.muted = true; } }   // ★追加：戦闘動画を止めて、無音にする
   if (window.CRAER_AUDIO) { CRAER_AUDIO.stop(0.5, LIB_BGM_URL); libBgm(); }   // ★追加：戦闘の bgm を止めて、図書館の曲を流す
@@ -2326,7 +2327,7 @@ if (companionData && companionBtn) {
 }
 
 // ★侵蝕書（敗北10回以上で表示）
-const ENDING_THRESHOLD = 10; // ★侵蝕書解禁に必要な敗北回数（封印中：900。解禁するときは REQUIRED_DEFEATS に戻す）
+const ENDING_THRESHOLD = REQUIRED_DEFEATS; // ★侵蝕書解禁に必要な敗北回数（履歴が10件で満タン＝10）。封印するときは 900 にする
 if (defeatedCount >= ENDING_THRESHOLD && companion2Data && companion2Btn) {
   companion2Btn.style.display = "flex";
   companion2Btn.onclick = () => {
@@ -5586,6 +5587,10 @@ function playRecapSequence(recapPlayStr, onComplete) {
     // indices が空（"list" や空文字）の場合は全件
     targets = scenes.map((_, i) => i);
   }
+  // ★追加：いま読み込んでいる敵フォルダに無い敵の履歴（フォルダ名を変えた・消した・別の端末の記録など）は、飛ばす。
+  //   これを入れないと、回想がそこで止まって、戻り先に進めなくなる
+  const loadedEnemies = window.lib?.state?.enemies || [];
+  targets = targets.filter(i => loadedEnemies.some(e => e.name === scenes[i].enemyId));
   
 // 対象なし → そのまま戻る
 if (targets.length === 0) {
