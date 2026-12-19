@@ -686,17 +686,17 @@ body.skip-anim .media-frame video {
 
       <div class="log-row">
         <span>完成コード</span>
-        <span class="log-value" data-count="209000" data-prefix="約" data-suffix="字">約209,000字</span>
+        <span class="log-value" data-count="192000" data-prefix="約" data-suffix="字">約192,000字</span>
       </div>
 
       <div class="log-row">
         <span>コード変更数</span>
-        <span class="log-value" data-count="1192" data-prefix="" data-suffix="以上">1,192以上</span>
+        <span class="log-value" data-count="1092" data-prefix="" data-suffix="以上">1,092以上</span>
       </div>
 
       <div class="log-row">
         <span>画像・動画生成</span>
-        <span class="log-value" data-count="1230" data-prefix="約" data-suffix="">約1,230</span>
+        <span class="log-value" data-count="1130" data-prefix="約" data-suffix="">約1,130</span>
       </div>
 
       <div class="log-row">
@@ -887,7 +887,7 @@ body.skip-anim .media-frame video {
   const END_BGM = "./assets/library.mp3";
   const END_VOL = 0.4;
   let on = false;
-  try { on = localStorage.getItem('craer_sound') === '1'; } catch (e) {}
+  try { on = localStorage.getItem('craer_sound') !== '0'; } catch (e) { on = true; }   // 初期は ON（図書館の♪で OFF にした人だけ、鳴らさない）
   if (!on) return;
   const a = new Audio(END_BGM);
   a.loop = true; a.volume = 0; a.preload = 'auto';
