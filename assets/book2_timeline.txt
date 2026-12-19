@@ -227,7 +227,7 @@ close: on
 
 ENEMY_ATTACK:
 video: 0-5
-pleasure: =100
+#pleasure: =100
 tag: win_timeout
 
 COMMAND_GUIDE:
