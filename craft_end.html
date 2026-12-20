@@ -886,8 +886,8 @@ body.skip-anim .media-frame video {
 (() => {
   const END_BGM = "./assets/library.mp3";
   const END_VOL = 0.4;
-  let on = false;
-  try { on = localStorage.getItem('craer_sound') === '1'; } catch (e) {}
+  let on = true;   // 初期は ON（図書館の♪で OFF にした人だけ、鳴らさない）
+  try { on = localStorage.getItem('craer_sound') !== '0'; } catch (e) { on = true; }
   if (!on) return;
   const a = new Audio(END_BGM);
   a.loop = true; a.volume = 0; a.preload = 'auto';
