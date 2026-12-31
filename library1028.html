@@ -1484,7 +1484,7 @@ body:has(#game[style*="display: flex"]) #lib_skipToggle {
       <button id="lib_trialButton">お試し敵で遊ぶ</button>
       <button id="lib_folderButton" style="margin-top:12px;">物語を選ぶ</button>
       <button id="lib_zipButton" style="margin-top:12px;">zipを選ぶ（解凍不要）</button>
-      <p id="lib_zipStatus" style="min-height:1.2em; font-size:13px; opacity:.85;"></p>
+      <div id="lib_zipStatus" style="min-height:1.2em; font-size:13px; color:#ffe6f2; text-shadow:0 1px 4px #000; margin-top:10px;"></div>
     </div>
   </div>
 
@@ -2718,9 +2718,14 @@ document.getElementById("lib_zipButton").onclick = () => {
 
 // ===== お試し敵の自動取得（R2配信）=====
 const TRIAL_ZIP_URL = "https://files.catbox.moe/i80aie.zip"; // Catbox（trial.zip、2026-12-31アップロード）
-document.getElementById("lib_trialButton").onclick = async () => {
+document.getElementById("lib_trialButton").onclick = async (ev) => {
   const status = document.getElementById("lib_zipStatus");
+  const btn = ev.currentTarget;
+  if (btn.disabled) return;
   if (!TRIAL_ZIP_URL) { showError("お試し版URLが未設定です"); return; }
+  btn.disabled = true;
+  const btnLabel = btn.textContent;
+  btn.textContent = "取得中…";
   try {
     status.textContent = "お試し敵を取得中…";
     const res = await fetch(TRIAL_ZIP_URL);
@@ -2746,6 +2751,9 @@ document.getElementById("lib_trialButton").onclick = async () => {
     console.error(err);
     status.textContent = "";
     showError("お試し版の取得エラー: " + err.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = btnLabel;
   }
 };
 
