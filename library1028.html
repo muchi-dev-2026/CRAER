@@ -1484,7 +1484,7 @@ body:has(#game[style*="display: flex"]) #lib_skipToggle {
       <p>WHAT YOU CREATE, ERODES YOU</p>
       <button id="lib_folderButton">物語を選ぶ</button>
       <button id="lib_trialButton" style="margin-top:12px;">お試し敵で遊ぶ</button>
-      <button id="lib_megaButton" style="margin-top:12px;">MEGAから全敵を読み込む</button>
+      <button id="lib_megaButton" style="margin-top:12px;">全敵を読み込む</button>
       <div id="lib_zipStatus" style="min-height:1.2em; font-size:13px; color:#ffe6f2; text-shadow:0 1px 4px #000; margin-top:10px;"></div>
     </div>
   </div>
@@ -2363,7 +2363,13 @@ if (defeatedCount >= ENDING_THRESHOLD && companion2Data && companion2Btn) {
 
 // ===== 敵を選択 =====
 async function selectEnemy(enemy, btn) {
-  if (enemy.megaNode && !enemy._loaded) {
+  if (enemy.catboxUrl && !enemy._loaded) {
+    const ok = await catboxLoadEnemy(enemy);
+    if (!ok) return;
+    const loaded = state.enemies.find(e => e.name === enemy.name);
+    if (loaded && loaded !== enemy) return selectEnemy(loaded, btn);
+    enemy = loaded || enemy;
+  } else if (enemy.megaNode && !enemy._loaded) {
     const ok = await megaLoadEnemy(enemy);
     if (!ok) return;
     const loaded = state.enemies.find(e => e.name === enemy.name);
@@ -2707,6 +2713,71 @@ async function zipToFiles(file, onProgress) {
 // ZIP-LOAD-END
 
 
+
+// ===== Catbox軽量版・全敵取得（失敗時はMEGAへフォールバック）=====
+const CATBOX_EFFECTS_URL = "https://files.catbox.moe/agu4id.zip";
+const CATBOX_ENEMIES = {
+    "寄生女": "https://files.catbox.moe/23vzwq.zip",
+    "アルラウネ": "https://files.catbox.moe/wkqkqx.zip",
+    "搾精アンドロイド": "https://files.catbox.moe/8gyd6r.zip",
+    "夜闇の吸血姫": "https://files.catbox.moe/p8q3hw.zip",
+    "雪女": "https://files.catbox.moe/sd266p.zip",
+    "蜘蛛人形": "https://files.catbox.moe/xd75m0.zip",
+    "ミミック upver": "https://files.catbox.moe/hbu81g.zip",
+    "くノ一朧": "https://files.catbox.moe/9k7r6r.zip",
+    "案内人": "https://files.catbox.moe/785k3e.zip",
+    "搾精アンドロイド処刑型": "https://files.catbox.moe/e11jpt.zip"
+};
+async function catboxFetchZip(url, label, baseDone, total) {
+  let blob = await megaCacheGet("catbox:" + url);
+  if (!blob) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(label + "の取得失敗 (" + res.status + ")");
+    const reader = res.body.getReader();
+    const chunks = []; let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length;
+      if (total) megaStatus(label + " を取得中… " + Math.round((baseDone + got) / total * 100) + "%");
+    }
+    blob = new Blob(chunks, { type: "application/zip" });
+    megaCachePut("catbox:" + url, blob);
+  }
+  return blob;
+}
+async function catboxLoadEnemy(enemy) {
+  try {
+    megaStatus(enemy.name + " を取得中… 0%");
+    const fxBlob = await catboxFetchZip(CATBOX_EFFECTS_URL, enemy.name, 0, 0);
+    const enBlob = await catboxFetchZip(enemy.catboxUrl, enemy.name, 0, 0);
+    const files = [
+      ...await zipToFiles(new File([fxBlob], "effects.zip")),
+      ...await zipToFiles(new File([enBlob], "enemy.zip")),
+    ];
+    megaStatus("");
+    await loadStoryFiles(files, { keepList: true });
+    const loaded = state.enemies.find(e => e.name === enemy.name);
+    if (loaded) loaded._loaded = true;
+    return true;
+  } catch (err) {
+    console.warn("Catbox取得失敗、MEGAへフォールバック:", err);
+    megaStatus("取得先を切り替え中…");
+    try {
+      const story = await megaFetchStoryFolder();
+      const node = (story.children || []).find(c => c.directory && c.name === enemy.name);
+      if (!node) throw err;
+      enemy.megaNode = node;
+      return await megaLoadEnemy(enemy);
+    } catch (e2) {
+      console.error(e2);
+      megaStatus("");
+      showError("敵データの取得エラー: " + e2.message);
+      return false;
+    }
+  }
+}
+
 // ===== MEGA直接取得（全敵）=====
 // MEGAの共有フォルダから敵一覧を取り、選んだ敵＋effectsだけをダウンロードする。
 // 取得済みファイルはIndexedDBに保存し、次回は即開始する。
@@ -2786,24 +2857,31 @@ async function megaLoadEnemy(enemy) {
     megaCollectFiles(enemy.megaNode, "物語/" + enemy.name, targets);
     const total = targets.reduce((a, t) => a + (t.node.size || 0), 0);
     let done = 0;
-    const files = [];
-    for (const t of targets) {
-      const key = `mega:${t.path}:${t.node.size}:${t.node.timestamp || 0}`;
-      let blob = await megaCacheGet(key);
-      if (!blob) {
+    const files = new Array(targets.length);
+    megaStatus(`${enemy.name} を取得中… 0%`);
+    // ファイルを並列に取得する（1接続あたりの速度制限を回避するため）
+    let nextIdx = 0;
+    const worker = async () => {
+      while (nextIdx < targets.length) {
+        const i = nextIdx++;
+        const t = targets[i];
+        const key = `mega:${t.path}:${t.node.size}:${t.node.timestamp || 0}`;
+        let blob = await megaCacheGet(key);
+        if (!blob) {
+          let data;
+          try { data = await t.node.downloadBuffer(); }
+          catch (e) { data = await t.node.downloadBuffer(); } // 接続エラーは1回だけ再試行
+          blob = new Blob([data], { type: ZIP_MIME[(t.path.split(".").pop() || "").toLowerCase()] || "application/octet-stream" });
+          megaCachePut(key, blob);
+        }
+        done += t.node.size || 0;
         megaStatus(`${enemy.name} を取得中… ${Math.round(done / total * 100)}%`);
-        let data;
-        try { data = await t.node.downloadBuffer(); }
-        catch (e) { data = await t.node.downloadBuffer(); } // 接続エラーは1回だけ再試行
-        blob = new Blob([data], { type: ZIP_MIME[(t.path.split(".").pop() || "").toLowerCase()] || "application/octet-stream" });
-        megaCachePut(key, blob);
+        const f = new File([blob], t.path.split("/").pop(), { type: blob.type });
+        Object.defineProperty(f, "webkitRelativePath", { value: t.path });
+        files[i] = f;
       }
-      done += t.node.size || 0;
-      megaStatus(`${enemy.name} を取得中… ${Math.round(done / total * 100)}%`);
-      const f = new File([blob], t.path.split("/").pop(), { type: blob.type });
-      Object.defineProperty(f, "webkitRelativePath", { value: t.path });
-      files.push(f);
-    }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
     megaStatus("");
     await loadStoryFiles(files, { keepList: true });
     const loaded = state.enemies.find(e => e.name === enemy.name);
@@ -2816,31 +2894,13 @@ async function megaLoadEnemy(enemy) {
     return false;
   }
 }
-document.getElementById("lib_megaButton").onclick = async (ev) => {
-  const btn = ev.currentTarget;
-  if (btn.disabled) return;
-  btn.disabled = true;
-  const label = btn.textContent;
-  btn.textContent = "MEGAに接続中…";
-  try {
-    const story = await megaFetchStoryFolder();
-    const enemies = (story.children || [])
-      .filter(c => c.directory && c.name.toLowerCase() !== "effects" && c.name.toLowerCase() !== "default")
-      .map(c => ({
-        name: c.name, info: {}, timelineText: "", serifText: "",
-        videoURLs: {}, imageURLs: {}, charaURL: null, sfxText: "", cssText: "",
-        megaNode: c,
-      }));
-    if (!enemies.length) throw new Error("敵フォルダが見つかりません");
-    state.enemies = enemies;
-    await showLibrary();
-  } catch (err) {
-    console.error(err);
-    showError("MEGAへの接続エラー: " + err.message);
-  } finally {
-    btn.disabled = false;
-    btn.textContent = label;
-  }
+document.getElementById("lib_megaButton").onclick = async () => {
+  state.enemies = Object.entries(CATBOX_ENEMIES).map(([name, url]) => ({
+    name, info: {}, timelineText: "", serifText: "",
+    videoURLs: {}, imageURLs: {}, charaURL: null, sfxText: "", cssText: "",
+    catboxUrl: url,
+  }));
+  await showLibrary();
 };
 
 // ===== お試し敵の自動取得（Catbox配信＋IndexedDBキャッシュ）=====
