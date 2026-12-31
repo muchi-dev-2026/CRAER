@@ -1445,6 +1445,21 @@ body:has(#game[style*="display: flex"]) #lib_skipToggle {
 
 
 </style>
+<style>
+/* 反応セリフ: 通常セリフと見分けがつく表示 */
+#messageWrap.react-flash #message{
+  color:#ffd7ec !important;
+  text-shadow:0 0 12px rgba(255,80,170,.95),0 0 3px #000 !important;
+  font-size:1.18em;
+}
+#qteLayer{position:absolute;inset:0;z-index:60;touch-action:none;background:transparent}
+#qteLayer canvas{position:absolute;inset:0;width:100%;height:100%}
+#qteLabel{position:absolute;left:0;right:0;top:12%;text-align:center;color:#fff;
+  font-family:'Shippori Mincho',serif;font-size:22px;letter-spacing:.2em;
+  text-shadow:0 0 14px rgba(255,80,170,.9),0 2px 4px #000;pointer-events:none}
+#qteArrow{position:absolute;left:0;right:0;top:38%;text-align:center;color:#fff;
+  font-size:72px;line-height:1;text-shadow:0 0 22px rgba(255,80,170,.95),0 2px 6px #000;pointer-events:none}
+</style>
 <style id="dynamicStyle"></style>
 </head>
 <body>
@@ -1466,7 +1481,10 @@ body:has(#game[style*="display: flex"]) #lib_skipToggle {
     <div id="lib_startUI">
       <h1>CRAER</h1>
       <p>WHAT YOU CREATE, ERODES YOU</p>
-      <button id="lib_folderButton">物語を選ぶ</button>
+      <button id="lib_trialButton">お試し敵で遊ぶ</button>
+      <button id="lib_folderButton" style="margin-top:12px;">物語を選ぶ</button>
+      <button id="lib_zipButton" style="margin-top:12px;">zipを選ぶ（解凍不要）</button>
+      <p id="lib_zipStatus" style="min-height:1.2em; font-size:13px; opacity:.85;"></p>
     </div>
   </div>
 
@@ -2500,9 +2518,15 @@ folderButton.onclick = () => {
   input.multiple = true;
   
   input.onchange = async (e) => {
+    const files = Array.from(e.target.files);
+    input.value = "";
+    await loadStoryFiles(files);
+  };
+  input.click();
+};
+
+async function loadStoryFiles(files) {
     try {
-      const files = Array.from(e.target.files);
-      input.value = "";
       if (files.length === 0){
         showError("ファイルが選択されていません");
         return;
@@ -2589,11 +2613,141 @@ state.enemies.push({
       console.error(err);
       showError("読み込みエラー: " + err.message);
     }
+}
+
+// ===== zip直接読み込み（試作）=====
+// ZIP-LOAD-BEGIN
+function zipNormalizePaths(paths) {
+  const clean = paths.filter(p => p && !p.endsWith("/") &&
+    !p.split("/").includes("__MACOSX") && !p.endsWith(".DS_Store"));
+  const has = (re) => clean.some(p => re.test(p));
+  if (has(/^[^/]+\/effects\//i)) return clean;               // 物語/effects/... 形式
+  if (has(/^effects\//i) || has(/^[^/]+\/timeline\.txt$/))  // effects/... や 敵/timeline.txt
+    return clean.map(p => "物語/" + p);
+  return clean;
+}
+function zipDecodeName(bytes, flags) {
+  const tryDec = (enc) => { try { return new TextDecoder(enc, {fatal:true}).decode(bytes); } catch(e){ return null; } };
+  if (flags & 0x800) return tryDec("utf-8") || new TextDecoder().decode(bytes);
+  return tryDec("utf-8") || tryDec("shift_jis") || new TextDecoder().decode(bytes);
+}
+function zipParseCentral(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  let eocd = -1;
+  for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("zip形式ではありません");
+  const count = dv.getUint16(eocd + 10, true);
+  let off = dv.getUint32(eocd + 16, true);
+  const entries = [];
+  for (let n = 0; n < count; n++) {
+    if (dv.getUint32(off, true) !== 0x02014b50) throw new Error("zipの目次が壊れています");
+    const flags = dv.getUint16(off + 8, true);
+    const method = dv.getUint16(off + 10, true);
+    const compSize = dv.getUint32(off + 20, true);
+    const nameLen = dv.getUint16(off + 28, true);
+    const extraLen = dv.getUint16(off + 30, true);
+    const commentLen = dv.getUint16(off + 32, true);
+    const localOff = dv.getUint32(off + 42, true);
+    const name = zipDecodeName(u8.subarray(off + 46, off + 46 + nameLen), flags);
+    entries.push({name, method, compSize, localOff});
+    off += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+async function zipEntryData(buf, entry) {
+  const dv = new DataView(buf);
+  const lo = entry.localOff;
+  if (dv.getUint32(lo, true) !== 0x04034b50) throw new Error("zip内の位置が壊れています: " + entry.name);
+  const start = lo + 30 + dv.getUint16(lo + 26, true) + dv.getUint16(lo + 28, true);
+  const comp = buf.slice(start, start + entry.compSize);
+  if (entry.method === 0) return comp;
+  if (entry.method === 8) {
+    if (typeof DecompressionStream === "undefined")
+      throw new Error("このブラウザはzip展開に未対応です（Safari 16.4以降で使えます）");
+    const stream = new Blob([comp]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return await new Response(stream).arrayBuffer();
+  }
+  throw new Error("未対応の圧縮方式です: " + entry.name);
+}
+const ZIP_MIME = {mp4:"video/mp4", webm:"video/webm", mp3:"audio/mpeg", m4a:"audio/mp4",
+  jpg:"image/jpeg", jpeg:"image/jpeg", png:"image/png", gif:"image/gif", webp:"image/webp", txt:"text/plain"};
+async function zipToFiles(file, onProgress) {
+  const buf = await file.arrayBuffer();
+  const entries = zipParseCentral(buf).filter(e => !e.name.endsWith("/") &&
+    !e.name.split("/").includes("__MACOSX") && !e.name.endsWith(".DS_Store"));
+  const norm = zipNormalizePaths(entries.map(e => e.name));
+  const files = [];
+  for (let i = 0; i < entries.length; i++) {
+    const data = await zipEntryData(buf, entries[i]);
+    const base = norm[i].split("/").pop();
+    const ext = (base.split(".").pop() || "").toLowerCase();
+    const f = new File([data], base, {type: ZIP_MIME[ext] || "application/octet-stream"});
+    Object.defineProperty(f, "webkitRelativePath", {value: norm[i]});
+    files.push(f);
+    if (onProgress) onProgress(i + 1, entries.length);
+  }
+  return files;
+}
+// ZIP-LOAD-END
+document.getElementById("lib_zipButton").onclick = () => {
+  const input = document.createElement("input");
+  input.type = "file";
+  input.accept = ".zip,application/zip";
+  input.onchange = async (e) => {
+    const file = e.target.files[0];
+    input.value = "";
+    if (!file) return;
+    const status = document.getElementById("lib_zipStatus");
+    try {
+      status.textContent = "zipを展開中…";
+      const files = await zipToFiles(file, (done, total) => {
+        status.textContent = `zipを展開中… ${done}/${total}`;
+      });
+      status.textContent = "";
+      await loadStoryFiles(files);
+    } catch (err) {
+      console.error(err);
+      status.textContent = "";
+      showError("zip読み込みエラー: " + err.message);
+    }
   };
-  
   input.click();
 };
 
+// ===== お試し敵の自動取得（R2配信）=====
+const TRIAL_ZIP_URL = "https://files.catbox.moe/i80aie.zip"; // Catbox（trial.zip、2026-12-31アップロード）
+document.getElementById("lib_trialButton").onclick = async () => {
+  const status = document.getElementById("lib_zipStatus");
+  if (!TRIAL_ZIP_URL) { showError("お試し版URLが未設定です"); return; }
+  try {
+    status.textContent = "お試し敵を取得中…";
+    const res = await fetch(TRIAL_ZIP_URL);
+    if (!res.ok) throw new Error("取得失敗: HTTP " + res.status);
+    const total = Number(res.headers.get("content-length")) || 0;
+    const reader = res.body.getReader();
+    const chunks = []; let got = 0;
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length;
+      status.textContent = total
+        ? `お試し敵を取得中… ${Math.round(got / total * 100)}%`
+        : `お試し敵を取得中… ${(got / 1048576).toFixed(1)}MB`;
+    }
+    const blob = new Blob(chunks, {type: "application/zip"});
+    const files = await zipToFiles(new File([blob], "trial.zip"), (done, n) => {
+      status.textContent = `展開中… ${done}/${n}`;
+    });
+    status.textContent = "";
+    await loadStoryFiles(files);
+  } catch (err) {
+    console.error(err);
+    status.textContent = "";
+    showError("お試し版の取得エラー: " + err.message);
+  }
+};
 
 // ===== 起動 =====
 playIntro();
@@ -3464,9 +3618,101 @@ function getCommandGuideText() {
   return "";
 }
 
+
+// ===== 反応分岐（試作）: プレイヤーの行動で敵のセリフが変わる =====
+// セリフ.txt に #react_* タグがある敵だけ反応する。無い敵は従来どおり。
+// タグ: react_guard_repeat / react_same_button / react_touch_long /
+//       react_just / react_idle / react_high_pleasure /
+//       react_repeat_defeat / react_first_meet
+const REACT = {
+  guardStreak: 3,      // 防御（BUTTON3）連続
+  sameBtnStreak: 3,    // 同じボタン連続
+  touchMs: 8000,       // TOUCH累計
+  idleMs: 15000,       // 無操作
+  highPleasure: 70,    // 侵食が高い状態での抵抗
+  repeatDefeat: 3,     // 同じ敵への敗北累計
+  cooldownMs: 15000,   // 反応セリフ同士の間隔
+};
+function reactReset() {
+  gameState.behavior = {
+    lastBtn: 0, sameBtnStreak: 0, guardStreak: 0,
+    touchMs: 0, justCount: 0,
+    lastActionAt: Date.now(), lastReactAt: 0,
+    shown: {}, pending: null,
+  };
+}
+function reactState() {
+  if (!gameState.behavior) reactReset();
+  return gameState.behavior;
+}
+function reactQueue(tag) {
+  const b = reactState();
+  if (!b.shown[tag]) b.pending = tag;
+}
+function reactNoteButton(btnId) {
+  const b = reactState();
+  b.lastActionAt = Date.now();
+  b.sameBtnStreak = (b.lastBtn === btnId) ? b.sameBtnStreak + 1 : 1;
+  b.lastBtn = btnId;
+  b.guardStreak = (btnId === 3) ? b.guardStreak + 1 : 0;
+  if (b.guardStreak >= REACT.guardStreak) reactQueue('react_guard_repeat');
+  else if (b.sameBtnStreak >= REACT.sameBtnStreak) reactQueue('react_same_button');
+  else if (gameState.pleasure >= REACT.highPleasure) reactQueue('react_high_pleasure');
+}
+function reactNoteJust() {
+  const b = reactState();
+  b.justCount++;
+  reactQueue('react_just');
+}
+function reactNoteTouch(dtMs) {
+  const b = reactState();
+  b.lastActionAt = Date.now();
+  b.touchMs += dtMs;
+  if (b.touchMs >= REACT.touchMs) reactQueue('react_touch_long');
+}
+function reactEnemyCounts() {
+  const id = (window.lib && window.lib.state && window.lib.state.currentEnemy)
+    ? window.lib.state.currentEnemy.name : null;
+  if (!id) return { wins: 0, defeats: 0 };
+  const wins = (gameState.winsByEnemy || {})[id] || 0;
+  const defeats = (gameState.defeatsByEnemy || {})[id] || 0;
+  return { wins, defeats };
+}
+// 条件を満たした反応タグを1つ選び、セリフプールから1件返す。無ければ null。
+function reactPick() {
+  if (!gameState.battleStarted || gameState.battleEnded) return null;
+  if (!gameState.serifPools) return null;
+  const b = reactState();
+  const now = Date.now();
+  if (now - b.lastReactAt < REACT.cooldownMs) return null;
+  if (!b.pending) {
+    const { wins, defeats } = reactEnemyCounts();
+    if (defeats >= REACT.repeatDefeat) reactQueue('react_repeat_defeat');
+    else if (wins + defeats === 0) reactQueue('react_first_meet');
+    else if (now - b.lastActionAt >= REACT.idleMs) reactQueue('react_idle');
+  }
+  if (!b.pending) return null;
+  const tag = b.pending;
+  b.pending = null;
+  b.shown[tag] = true;   // プールが無い敵でも再判定しない
+  const pool = gameState.serifPools[tag];
+  if (!pool || !pool.length) return null;
+  const usable = pool.filter(e => e.time === null || e.time === undefined);
+  if (!usable.length) return null;
+  b.lastReactAt = now;
+  gameState.reactFlash = true;
+  return usable[Math.floor(Math.random() * usable.length)];
+}
+// ===== 反応分岐ここまで =====
+
 function resolveSerifs(actionData) {
   let enemySerif = null, heroSerif = null;
   if (!actionData) return { enemySerif, heroSerif };
+  if (!actionData.serif && !actionData.serif1) {
+    const react = reactPick();
+    if (react) return { enemySerif: react.serif != null ? react.serif : null,
+                        heroSerif: react.serif1 != null ? react.serif1 : null };
+  }
 
   if (actionData.tag && gameState.serifPools) {
     const targetTag = actionData.tag.trim();
@@ -3495,6 +3741,11 @@ function resolveSerifs(actionData) {
 
 function handleEventSerifs(actionData) {
   const { enemySerif, heroSerif } = resolveSerifs(actionData);
+  if (enemySerif && gameState.reactFlash) {
+    gameState.reactFlash = false;
+    messageWrapEl.classList.add('react-flash');
+    setTimeout(() => messageWrapEl.classList.remove('react-flash'), 3500);
+  }
   if (enemySerif) setMessage(enemySerif);
   if (heroSerif) setHeroMessage(heroSerif);
 }
@@ -4374,6 +4625,7 @@ function scheduleEnemyAttack() {
 
 function enemyAttack(){
   if(!gameState.battleStarted) return;
+  if (typeof qteCancel === 'function') qteCancel();   // QTE中に敵攻撃が来たら中断（ジャスト不発）
   if(tBlk&&T){gameState.enemyTimer=setTimeout(enemyAttack,300);return;}   // 触っている間は TOUCH を優先（敵の攻撃は待つ）
   showCommands(false);
   const attackEvent = getEnemyAttackEvent();
@@ -4422,6 +4674,7 @@ function onlyFilter(ev){
 }
 function handleButtonClick(btnId) {
   if(tBlk&&T)return;   // 触っている間はボタンも待つ（指を離せば押せる）
+  reactNoteButton(btnId);
   const btnName = `BUTTON${btnId}`;
   const stageData = gameState.parsedTimeline.stages[gameState.stage];
   if (!stageData) return;
@@ -4433,8 +4686,10 @@ function handleButtonClick(btnId) {
   //   // ★追加：攻撃判定（hp: のある敵だけ）
   const alive = !noHit && gameState.enemyHp != null && gameState.enemyHp > 0;   // 失敗表示も、_HIT と同じく敵HPが残っているときだけ（勝利後は出さない）
   if (hit && Math.random() < hitRate()) {
-    runCommand(hit, btnName + '_HIT');   // 成功：_HIT を再生。失敗：下の今の BUTTON をそのまま再生
-    if (alive && /^on$/i.test(String(hit.miss || '').trim())) showMiss(pickMiss(stageData));   // _HIT に miss: on があれば、成功の窓外などでも失敗表示を重ねる
+    reactNoteJust();
+    qteJust(btnId, hit, btnName, () => {
+      if (alive && /^on$/i.test(String(hit.miss || '').trim())) showMiss(pickMiss(stageData));
+    }, remain);
     return;
   }
   if (!btnData) return;
@@ -4590,6 +4845,196 @@ function triggerClose() {
   if (!closeData) return;
   runCommand(closeData, 'CLOSE');
 }
+
+
+// ===== ジャストQTE（試作）: 攻撃=スラッシュ、魔法=魔法陣 =====
+// ジャスト成功時に短いQTEを挟み、出来でボーナス/代償が変わる。
+// 敵攻撃タイマーは止めるが、侵食の自動増加（passive）は続く。
+const QTE = {
+  slashMs: 1400, circleMs: 3500,
+  slashDist: 70, slashAngle: 40,   // px / 度
+};
+function qteAngleDiff(a, b) {
+  let d = Math.abs(a - b) % 360;
+  return d > 180 ? 360 - d : d;
+}
+function qteCircleScore(pts, cx, cy, r) {
+  if (!pts.length) return 0;
+  const bins = {};
+  let err = 0;
+  for (const p of pts) {
+    let a = Math.atan2(p.y - cy, p.x - cx);
+    if (a < 0) a += Math.PI * 2;
+    bins[Math.floor(a / (Math.PI * 2) * 36)] = 1;
+    err += Math.abs(Math.hypot(p.x - cx, p.y - cy) - r);
+  }
+  const coverage = Object.keys(bins).length / 36;
+  const acc = Math.max(0, 1 - (err / pts.length) / 55);
+  return coverage * acc;
+}
+// score 0..1 → {damage: 追加ダメージ, pleasure: 侵食増減}
+function qteBonusFor(score) {
+  if (score >= 0.85) return { damage: 8, pleasure: -10, label: '完璧' };
+  if (score >= 0.6)  return { damage: 4, pleasure: -5,  label: '成功' };
+  if (score >= 0.35) return { damage: 0, pleasure: 0,   label: '不完全' };
+  return { damage: 0, pleasure: 10, label: '失敗' };
+}
+function qteApplyBonus(score) {
+  const b = qteBonusFor(score);
+  if (b.pleasure) {
+    gameState.pleasure = Math.max(0, Math.min(CONFIG.MAX_PLEASURE, gameState.pleasure + b.pleasure));
+    updatePleasure();
+  }
+  if (b.damage && gameState.enemyHp != null && gameState.enemyHp > 1) {
+    // QTEボーナスでは倒し切らない（勝利演出は_HIT動画側に任せる）
+    applyDamage(Math.min(b.damage, gameState.enemyHp - 1));
+  }
+  return b;
+}
+let qteActive = false;
+let qteCancelFn = null;
+// QTE制限時間。カウントダウンは止めないので、残り時間の中で完結させる。
+// スラッシュだけ最低0.9秒を保証し、その分だけ敵攻撃を後ろへずらす（止めない）。
+function qteLimitMs(kind, remainSec) {
+  const remainMs = (remainSec == null ? 3 : remainSec) * 1000;
+  if (kind === 'slash') return Math.max(900, Math.min(QTE.slashMs, remainMs + 600));
+  return Math.min(QTE.circleMs, Math.max(1200, remainMs - 200));
+}
+function qteCancel() {
+  if (qteCancelFn) qteCancelFn();
+}
+function qteStart(kind, done, remainSec) {
+  if (qteActive) { done(0.5); return; }
+  qteActive = true;
+  // カウントダウン・敵攻撃タイマー・侵食増加はすべて止めない。
+  // スラッシュで残りが0.9秒未満のときだけ、敵攻撃を0.9秒後へずらす。
+  if (kind === 'slash' && remainSec != null && remainSec < 0.9) {
+    clearTimeout(gameState.enemyTimer);
+    gameState.nextAttackTime = Date.now() + 900;
+    gameState.enemyTimer = setTimeout(() => {
+      clearInterval(gameState.attackTimerInterval);
+      gameState.attackTimerInterval = null;
+      attackTimerBox.style.display = "none";
+      gameState.countdownValue = 0;
+      setCrisisMode(false);
+      enemyAttack();
+    }, 900);
+  }
+  showCommands(false);
+  const layer = document.createElement('div');
+  layer.id = 'qteLayer';
+  const cv = document.createElement('canvas');
+  const label = document.createElement('div');
+  label.id = 'qteLabel';
+  layer.appendChild(cv); layer.appendChild(label);
+  let arrow = null;
+  if (kind === 'slash') {
+    arrow = document.createElement('div');
+    arrow.id = 'qteArrow';
+    layer.appendChild(arrow);
+  }
+  screenElem.appendChild(layer);
+  const rect = screenElem.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  cv.width = rect.width * dpr; cv.height = rect.height * dpr;
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const W = rect.width, H = rect.height;
+  const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.36;
+  const dirs = [
+    { a: -90, s: '↑' }, { a: -45, s: '↗' }, { a: 0, s: '→' }, { a: 45, s: '↘' },
+    { a: 90, s: '↓' }, { a: 135, s: '↙' }, { a: 180, s: '←' }, { a: -135, s: '↖' },
+  ];
+  const dir = dirs[Math.floor(Math.random() * dirs.length)];
+  if (kind === 'slash') { label.textContent = '斬れ'; arrow.textContent = dir.s; }
+  else label.textContent = '魔法陣を描け';
+  let pts = [], startPt = null, finished = false;
+  const t0 = Date.now();
+  const limit = qteLimitMs(kind, remainSec);
+  function drawGuide() {
+    g.clearRect(0, 0, W, H);
+    if (kind === 'circle') {
+      g.save();
+      g.strokeStyle = 'rgba(255,215,236,.85)'; g.setLineDash([6, 7]); g.lineWidth = 2;
+      g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.stroke();
+      g.setLineDash([]); g.globalAlpha = .45;
+      g.beginPath(); g.arc(cx, cy, R * 0.72, 0, Math.PI * 2); g.stroke();
+      g.restore();
+    }
+    if (pts.length > 1) {
+      g.save();
+      g.strokeStyle = '#ff5fae'; g.lineWidth = 5; g.lineJoin = 'round'; g.lineCap = 'round';
+      g.shadowColor = '#ff5fae'; g.shadowBlur = 12;
+      g.beginPath(); g.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) g.lineTo(pts[i].x, pts[i].y);
+      g.stroke(); g.restore();
+    }
+  }
+  drawGuide();
+  const timer = setInterval(() => {
+    if (Date.now() - t0 >= limit) finish(kind === 'circle' ? qteCircleScore(pts, cx, cy, R) : 0);
+  }, 50);
+  function finish(score) {
+    if (finished) return;
+    finished = true;
+    qteCancelFn = null;
+    clearInterval(timer);
+    const b = qteApplyBonus(score);
+    label.textContent = b.label;
+    if (arrow) arrow.textContent = '';
+    setTimeout(() => { layer.remove(); qteActive = false; done(score); }, 180);
+  }
+  qteCancelFn = () => {
+    if (finished) return;
+    finished = true;
+    qteCancelFn = null;
+    clearInterval(timer);
+    layer.remove();
+    qteActive = false;
+    // done は呼ばない。ジャストは不発で、敵攻撃がそのまま進む。
+  };
+  function pos(e) {
+    const r = layer.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  layer.addEventListener('pointerdown', e => {
+    e.preventDefault(); e.stopPropagation();
+    try { layer.setPointerCapture(e.pointerId); } catch (_) {}
+    startPt = pos(e); pts = [startPt];
+  });
+  layer.addEventListener('pointermove', e => {
+    if (!startPt || finished) return;
+    e.preventDefault(); e.stopPropagation();
+    const p = pos(e); pts.push(p); drawGuide();
+    if (kind === 'slash') {
+      const dx = p.x - startPt.x, dy = p.y - startPt.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist >= QTE.slashDist) {
+        const ang = Math.atan2(dy, dx) * 180 / Math.PI;
+        const diff = qteAngleDiff(ang, dir.a);
+        finish(diff <= QTE.slashAngle ? Math.max(0.6, 1 - diff / 90) : 0.1);
+      }
+    } else if (qteCircleScore(pts, cx, cy, R) >= 0.92) {
+      finish(qteCircleScore(pts, cx, cy, R));
+    }
+  });
+  ['pointerup', 'pointercancel'].forEach(t => layer.addEventListener(t, e => {
+    e.preventDefault(); e.stopPropagation();
+    if (kind === 'circle' && pts.length > 8) finish(qteCircleScore(pts, cx, cy, R));
+    startPt = null;
+  }));
+}
+// ジャスト成功時の分岐。BUTTON1=スラッシュ、BUTTON2=魔法陣、それ以外は従来どおり。
+function qteJust(btnId, hit, btnName, after, remainSec) {
+  const kind = btnId === 1 ? 'slash' : btnId === 2 ? 'circle' : null;
+  if (!kind) { runCommand(hit, btnName + '_HIT'); if (after) after(); return; }
+  qteStart(kind, () => {
+    if (isFull() && !gameState.battleEnded) { defeat(); return; }
+    runCommand(hit, btnName + '_HIT');
+    if (after) after();
+  }, remainSec);
+}
+// ===== ジャストQTEここまで =====
 
 btn1.onclick = () => handleButtonClick(1);
 btn2.onclick = () => handleButtonClick(2);
@@ -4779,7 +5224,7 @@ function touchTick(n){
   if(tVid)vidFrame(n,T.x,T.y);
   const dt=Math.min(.05,(n-tLast)/1000),held=(n-T.t0)/1000,tier=held>=TC.tier[1]?3:held>=TC.tier[0]?2:1;tLast=n;
   if(tier!==T.tier){T.tier=tier;tCore.className='t-core on t'+tier;vidShow(tier);tOnoShow(tier);try{navigator.vibrate&&navigator.vibrate(30);}catch(_){}}
-  gameState.pleasure+=TC.rate*TC.mul[tier-1]*dt;updatePleasure();
+  gameState.pleasure+=TC.rate*TC.mul[tier-1]*dt;updatePleasure();reactNoteTouch(dt*1000);
   if(n-T.ls>=TC.spark[tier-1]){T.ls=n;tSpark();}
   if(n-T.lh>=TC.heart[tier-1]){T.lh=n;tHeart();}
   if(n-T.lo>=TC.ono[tier-1]){T.lo=n;tOnoShow(tier);}
@@ -5389,7 +5834,8 @@ function exitViaGotoLibrary(skipShowLibrary) {
   
   gameState.battleStarted = true; gameState.battleEnded = false;
   gameState.freePlay = false; syncFreeNav(false); gameState.noDefeatRecord = false;
-  gameState.pleasure = 0; 
+  gameState.pleasure = 0;
+  reactReset();
   gameState.pendingFade = null;
   gameState.uiTouchOff = false;
   gameState.bgmStage = null; if (window.CRAER_AUDIO) { CRAER_AUDIO.stop(0.3); CRAER_AUDIO.syncMedia(); }   // ★追加：戦闘の開始で、前の曲を止める／動画の音を戦闘用に戻す
