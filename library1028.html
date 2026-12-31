@@ -2735,11 +2735,13 @@ async function catboxFetchZip(url, label, baseDone, total) {
     if (!res.ok) throw new Error(label + "の取得失敗 (" + res.status + ")");
     const reader = res.body.getReader();
     const chunks = []; let got = 0;
+    const len = Number(res.headers.get("content-length")) || 0;
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
       chunks.push(value); got += value.length;
-      if (total) megaStatus(label + " を取得中… " + Math.round((baseDone + got) / total * 100) + "%");
+      megaStatus(label + " を取得中… " + (got / 1048576).toFixed(1) + "MB" +
+        (len ? " / " + (len / 1048576).toFixed(1) + "MB（" + Math.round(got / len * 100) + "%）" : ""));
     }
     blob = new Blob(chunks, { type: "application/zip" });
     megaCachePut("catbox:" + url, blob);
@@ -2748,7 +2750,7 @@ async function catboxFetchZip(url, label, baseDone, total) {
 }
 async function catboxLoadEnemy(enemy) {
   try {
-    megaStatus(enemy.name + " を取得中… 0%");
+    megaStatus(enemy.name + " を取得中…");
     const fxBlob = await catboxFetchZip(CATBOX_EFFECTS_URL, enemy.name, 0, 0);
     const enBlob = await catboxFetchZip(enemy.catboxUrl, enemy.name, 0, 0);
     const files = [
