@@ -2683,6 +2683,7 @@ state.enemies.push({
   sfxText: sfxText,
   cssText: opts.stripCss ? "" : cssText,
   _loaded: true,
+  local: !opts.keepList, // 「自分の物語」で読んだ敵
 });
 
       }
@@ -2928,7 +2929,7 @@ async function shareBoardPost() {
 // ===== 敵一覧の構築とTOUCH TO START =====
 function buildEnemyList() {
   const loaded = {};
-  state.enemies.forEach(e => { if (e._loaded) loaded[e.name] = e; });
+  state.enemies.forEach(e => { if (e._loaded && !e.local) loaded[e.name] = e; });
   state.enemies = Object.entries(CATBOX_ENEMIES).map(([name, url]) =>
     loaded[name] || { name, info: {}, timelineText: "", serifText: "",
       videoURLs: {}, imageURLs: {}, charaURL: null, sfxText: "", cssText: "", catboxUrl: url });
@@ -2991,24 +2992,20 @@ async function catboxLoadEnemy(enemy) {
       ...await zipToFiles(new File([enBlob], "enemy.zip")),
     ];
     megaStatus("");
-    const _mainEntry = enemy.shared ? state.enemies.find(e => e.name === enemy.displayName) : null;
-    const _prevSet = new Set(state.enemies);
+    const _prevList = state.enemies.slice();
     await loadStoryFiles(files, { keepList: true, stripCss: !!enemy.shared });
     let loaded = state.enemies.find(e => e.name === enemy.name);
     if (enemy.shared) {
-      const fresh = state.enemies.find(e => e !== enemy && e._loaded && (!_prevSet.has(e) || e.name === enemy.displayName));
-      if (fresh) {
-        fresh.displayName = enemy.displayName;
-        fresh.name = enemy.name;
-        fresh.shared = true;
-        fresh.catboxUrl = enemy.catboxUrl;
-        state.enemies = state.enemies.filter(e => e !== enemy);
-        if (_mainEntry && !state.enemies.includes(_mainEntry)) {
-          const idx = state.enemies.indexOf(fresh);
-          state.enemies.splice(idx, 0, _mainEntry);
-        }
-        loaded = fresh;
-      }
+      // 共有zipのフォルダ名が公式と同じでも、元の一覧はそのまま残し、共有枠だけ差し替える
+      const added = state.enemies.filter(e => !_prevList.includes(e));
+      const fresh = added.find(e => e.name === enemy.displayName) || added[0];
+      if (!fresh) throw new Error("zipに敵データがありません");
+      fresh.displayName = enemy.displayName;
+      fresh.name = enemy.name;
+      fresh.shared = true;
+      fresh.catboxUrl = enemy.catboxUrl;
+      state.enemies = _prevList.map(e => e === enemy ? fresh : e);
+      loaded = fresh;
     }
     if (loaded) { loaded._loaded = true; enemy._loadedName = loaded.name; }
     return true;
