@@ -2308,7 +2308,7 @@ async function showLibrary() {
   libraryScreen.style.transition = "none";
   
   commandLayer.innerHTML = "";
-  const special = state.localMode ? [
+  const special = EDITION === "public" ? [] : state.localMode ? [
     { name: "CRAERの物語", sub: "BACK TO CRAER", action: async () => { state.localMode = false; buildEnemyList(); await showLibrary(); } },
     { name: "自分の物語", sub: "LOAD YOUR OWN STORY", action: () => folderButton.click() },
     { name: "誰かの物語", sub: "STORIES BY OTHERS", action: () => shareBoardOpen() },
@@ -2927,13 +2927,16 @@ async function shareBoardPost() {
 
 
 // ===== 敵一覧の構築とTOUCH TO START =====
+const EDITION = "public"; // "public"=ミミックのみのお試し版 / "follower"=全敵＋誰かの物語
 function buildEnemyList() {
   const loaded = {};
   state.enemies.forEach(e => { if (e._loaded && !e.local) loaded[e.name] = e; });
-  state.enemies = Object.entries(CATBOX_ENEMIES).map(([name, url]) =>
+  const entries = Object.entries(CATBOX_ENEMIES)
+    .filter(([name]) => EDITION !== "public" || name.includes("ミミック"));
+  state.enemies = entries.map(([name, url]) =>
     loaded[name] || { name, info: {}, timelineText: "", serifText: "",
       videoURLs: {}, imageURLs: {}, charaURL: null, sfxText: "", cssText: "", catboxUrl: url });
-  sharedEnemies().forEach((e, i) => {
+  if (EDITION !== "public") sharedEnemies().forEach((e, i) => {
     const ph = sharedPlaceholder(e.name || ("共有敵" + (i + 1)), e.url);
     state.enemies.push(loaded[ph.name] || ph);
   });
@@ -3243,7 +3246,7 @@ function showDefeatRecapMenu(){
       cursor:pointer;
       text-align:left;
     `;
-    btn.textContent = `▶ ${i+1}回目 ─ ${record.enemyId} (${record.stage})`;
+    btn.textContent = `▶ ${i+1}回目 ─ ${String(record.enemyId).split("\u0001")[0]} (${record.stage})`;
     btn.onclick = () => {
       // メニュー閉じて、バトル画面で単体再生
       showScreen("library");
