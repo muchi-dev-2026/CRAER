@@ -1488,14 +1488,6 @@ body:has(#game[style*="display: flex"]) #lib_skipToggle {
       <button id="lib_boardButton" style="margin-top:12px; padding:8px 18px; font-size:12px;
         letter-spacing:3px; color:#ffe6f2; background:rgba(0,0,0,.45);
         border:1px solid rgba(255,230,242,.4); border-radius:4px; cursor:pointer;">みんなの投稿</button>
-      <div style="margin-top:14px; display:flex; gap:6px; justify-content:center;">
-        <input id="lib_sharedUrl" type="url" placeholder="共有敵のzip URL / 一覧txt URL"
-          style="width:230px; padding:8px 10px; font-size:12px; color:#ffe6f2;
-                 background:rgba(0,0,0,.45); border:1px solid rgba(255,230,242,.4); border-radius:4px;">
-        <button id="lib_sharedAdd" style="padding:8px 14px; font-size:12px; letter-spacing:2px;
-          color:#ffe6f2; background:rgba(0,0,0,.45); border:1px solid rgba(255,230,242,.4);
-          border-radius:4px; cursor:pointer;">追加</button>
-      </div>
       <div id="lib_zipStatus" style="min-height:1.2em; font-size:13px; color:#ffe6f2; text-shadow:0 1px 4px #000; margin-top:10px;"></div>
     </div>
   </div>
@@ -2763,17 +2755,6 @@ async function sharedAddFromUrl(input) {
   sharedSave(list);
   return entries.length;
 }
-document.getElementById("lib_sharedAdd").onclick = async () => {
-  const input = document.getElementById("lib_sharedUrl");
-  const status = document.getElementById("lib_zipStatus");
-  try {
-    const n = await sharedAddFromUrl(input.value);
-    input.value = "";
-    status.textContent = "共有敵を" + n + "件追加しました。「全敵を読み込む」から選べます";
-  } catch (err) {
-    status.textContent = "追加エラー: " + err.message;
-  }
-};
 
 
 // ===== みんなの投稿（共有敵掲示板）=====
