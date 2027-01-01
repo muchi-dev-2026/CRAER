@@ -1485,6 +1485,17 @@ body:has(#game[style*="display: flex"]) #lib_skipToggle {
       <button id="lib_folderButton">物語を選ぶ</button>
       <button id="lib_trialButton" style="margin-top:12px;">お試し敵で遊ぶ</button>
       <button id="lib_megaButton" style="margin-top:12px;">全敵を読み込む</button>
+      <button id="lib_boardButton" style="margin-top:12px; padding:8px 18px; font-size:12px;
+        letter-spacing:3px; color:#ffe6f2; background:rgba(0,0,0,.45);
+        border:1px solid rgba(255,230,242,.4); border-radius:4px; cursor:pointer;">みんなの投稿</button>
+      <div style="margin-top:14px; display:flex; gap:6px; justify-content:center;">
+        <input id="lib_sharedUrl" type="url" placeholder="共有敵のzip URL / 一覧txt URL"
+          style="width:230px; padding:8px 10px; font-size:12px; color:#ffe6f2;
+                 background:rgba(0,0,0,.45); border:1px solid rgba(255,230,242,.4); border-radius:4px;">
+        <button id="lib_sharedAdd" style="padding:8px 14px; font-size:12px; letter-spacing:2px;
+          color:#ffe6f2; background:rgba(0,0,0,.45); border:1px solid rgba(255,230,242,.4);
+          border-radius:4px; cursor:pointer;">追加</button>
+      </div>
       <div id="lib_zipStatus" style="min-height:1.2em; font-size:13px; color:#ffe6f2; text-shadow:0 1px 4px #000; margin-top:10px;"></div>
     </div>
   </div>
@@ -2366,7 +2377,7 @@ async function selectEnemy(enemy, btn) {
   if (enemy.catboxUrl && !enemy._loaded) {
     const ok = await catboxLoadEnemy(enemy);
     if (!ok) return;
-    const loaded = state.enemies.find(e => e.name === enemy.name);
+    const loaded = state.enemies.find(e => e.name === (enemy._loadedName || enemy.name));
     if (loaded && loaded !== enemy) return selectEnemy(loaded, btn);
     enemy = loaded || enemy;
   } else if (enemy.megaNode && !enemy._loaded) {
@@ -2617,7 +2628,7 @@ state.enemies.push({
   imageURLs: images, // ★ 画像だけ（新設）
   charaURL: charaFile ? URL.createObjectURL(charaFile) : null,
   sfxText: sfxText,
-  cssText: cssText,
+  cssText: opts.stripCss ? "" : cssText,
 });
 
       }
@@ -2714,6 +2725,150 @@ async function zipToFiles(file, onProgress) {
 
 
 
+
+// ===== 共有敵（URL追加）=====
+// zip URLを貼ると敵一覧に追加される。一覧txt（1行に「敵名,URL」またはURLのみ）のURLでも可。
+// 追加した敵はlocalStorageに保存され、次回も一覧に出る。style.cssは安全のため無効化する。
+function sharedEnemies() {
+  try { return JSON.parse(localStorage.getItem("craer_shared_enemies") || "[]"); }
+  catch { return []; }
+}
+function sharedSave(list) {
+  try { localStorage.setItem("craer_shared_enemies", JSON.stringify(list)); } catch {}
+}
+function sharedPlaceholder(name, url) {
+  return { name, info: {}, timelineText: "", serifText: "", videoURLs: {}, imageURLs: {},
+           charaURL: null, sfxText: "", cssText: "", catboxUrl: url, shared: true };
+}
+async function sharedAddFromUrl(input) {
+  const url = input.trim();
+  if (!/^https:\/\//.test(url)) throw new Error("httpsのURLを入力してください");
+  let entries = [];
+  if (/\.txt(\?|$)/i.test(url)) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("一覧txtの取得失敗 (" + res.status + ")");
+    const text = await res.text();
+    entries = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+      const m = l.match(/^(.*?)\s*[,\t]\s*(https:\/\/\S+)$/);
+      return m ? { name: m[1], url: m[2] } : { name: null, url: l };
+    }).filter(e => /^https:\/\//.test(e.url));
+    if (!entries.length) throw new Error("一覧txtにURLが見つかりません");
+  } else {
+    entries = [{ name: null, url }];
+  }
+  const list = sharedEnemies();
+  for (const e of entries) {
+    if (!list.some(x => x.url === e.url)) list.push(e);
+  }
+  sharedSave(list);
+  return entries.length;
+}
+document.getElementById("lib_sharedAdd").onclick = async () => {
+  const input = document.getElementById("lib_sharedUrl");
+  const status = document.getElementById("lib_zipStatus");
+  try {
+    const n = await sharedAddFromUrl(input.value);
+    input.value = "";
+    status.textContent = "共有敵を" + n + "件追加しました。「全敵を読み込む」から選べます";
+  } catch (err) {
+    status.textContent = "追加エラー: " + err.message;
+  }
+};
+
+
+// ===== みんなの投稿（共有敵掲示板）=====
+const SHARE_API_URL = "https://craer-share.tokeiya1458.workers.dev";
+function shareBoardEl() {
+  let el = document.getElementById("shareBoard");
+  if (el) return el;
+  el = document.createElement("div");
+  el.id = "shareBoard";
+  el.style.cssText = "position:fixed;inset:0;z-index:1000;background:rgba(5,0,10,.92);" +
+    "overflow-y:auto;padding:20px 14px;color:#ffe6f2;font-size:14px;";
+  el.innerHTML =
+    '<div style="max-width:560px;margin:0 auto;">' +
+    '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+    '<div style="font-size:18px;letter-spacing:3px;">みんなの投稿</div>' +
+    '<button id="sb_close" style="padding:6px 14px;background:none;border:1px solid rgba(255,230,242,.4);color:#ffe6f2;border-radius:4px;cursor:pointer;">閉じる</button></div>' +
+    '<p style="font-size:12px;opacity:.8;line-height:1.7;">共有敵は投稿者によるもので、内容は保証されません。' +
+    '違法素材・他人の作品の無断転載・実在人物素材の投稿は禁止です。問題のある投稿は通報してください。</p>' +
+    '<div id="sb_list">読み込み中…</div>' +
+    '<div style="margin-top:26px;border-top:1px solid rgba(255,230,242,.3);padding-top:16px;">' +
+    '<div style="letter-spacing:2px;margin-bottom:10px;">敵を投稿する</div>' +
+    '<p style="font-size:12px;opacity:.8;line-height:1.7;">敵zipをCatbox（catbox.moe）にアップロードし、そのURLを貼ってください。名前は出ません。</p>' +
+    '<input id="sb_name" placeholder="敵名" maxlength="40" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:9px;background:rgba(0,0,0,.5);border:1px solid rgba(255,230,242,.4);border-radius:4px;color:#ffe6f2;">' +
+    '<input id="sb_memo" placeholder="コメント（任意）" maxlength="140" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:9px;background:rgba(0,0,0,.5);border:1px solid rgba(255,230,242,.4);border-radius:4px;color:#ffe6f2;">' +
+    '<input id="sb_url" placeholder="https://files.catbox.moe/xxxx.zip" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:9px;background:rgba(0,0,0,.5);border:1px solid rgba(255,230,242,.4);border-radius:4px;color:#ffe6f2;">' +
+    '<button id="sb_post" style="padding:9px 22px;letter-spacing:2px;background:rgba(255,230,242,.15);border:1px solid rgba(255,230,242,.5);color:#ffe6f2;border-radius:4px;cursor:pointer;">投稿する</button>' +
+    '<div id="sb_status" style="margin-top:8px;font-size:12px;"></div>' +
+    '</div></div>';
+  document.body.appendChild(el);
+  el.querySelector("#sb_close").onclick = () => { el.style.display = "none"; };
+  el.querySelector("#sb_post").onclick = shareBoardPost;
+  return el;
+}
+async function shareBoardOpen() {
+  const el = shareBoardEl();
+  el.style.display = "block";
+  const list = el.querySelector("#sb_list");
+  list.textContent = "読み込み中…";
+  try {
+    const res = await fetch(SHARE_API_URL + "/enemies");
+    const items = await res.json();
+    list.innerHTML = "";
+    if (!items.length) { list.textContent = "まだ投稿がありません"; return; }
+    for (const it of items) {
+      const row = document.createElement("div");
+      row.style.cssText = "border:1px solid rgba(255,230,242,.25);border-radius:6px;padding:12px;margin-bottom:10px;";
+      const title = document.createElement("div");
+      title.textContent = it.name + "　" + (it.size ? (it.size / 1048576).toFixed(1) + "MB" : "");
+      const memo = document.createElement("div");
+      memo.style.cssText = "font-size:12px;opacity:.85;margin:6px 0;";
+      memo.textContent = it.memo || "";
+      const play = document.createElement("button");
+      play.textContent = "追加して遊ぶ";
+      play.style.cssText = "padding:7px 16px;margin-right:8px;background:rgba(255,230,242,.15);border:1px solid rgba(255,230,242,.5);color:#ffe6f2;border-radius:4px;cursor:pointer;";
+      play.onclick = async () => {
+        const shared = sharedEnemies();
+        if (!shared.some(x => x.url === it.url)) { shared.push({ name: it.name, url: it.url }); sharedSave(shared); }
+        el.style.display = "none";
+        document.getElementById("lib_megaButton").click();
+      };
+      const report = document.createElement("button");
+      report.textContent = "通報";
+      report.style.cssText = "padding:7px 12px;background:none;border:1px solid rgba(255,230,242,.3);color:#ffe6f2;opacity:.7;border-radius:4px;cursor:pointer;";
+      report.onclick = async () => {
+        await fetch(SHARE_API_URL + "/report", { method: "POST",
+          headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: it.id }) });
+        report.textContent = "通報済み"; report.disabled = true;
+      };
+      row.append(title, memo, play, report);
+      list.appendChild(row);
+    }
+  } catch (err) {
+    list.textContent = "一覧の取得に失敗しました";
+  }
+}
+async function shareBoardPost() {
+  const el = shareBoardEl();
+  const status = el.querySelector("#sb_status");
+  const payload = {
+    name: el.querySelector("#sb_name").value,
+    memo: el.querySelector("#sb_memo").value,
+    url: el.querySelector("#sb_url").value,
+  };
+  status.textContent = "投稿中…";
+  try {
+    const res = await fetch(SHARE_API_URL + "/enemies", { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const data = await res.json();
+    if (!res.ok) { status.textContent = data.error || "投稿に失敗しました"; return; }
+    status.textContent = "投稿しました";
+    shareBoardOpen();
+  } catch { status.textContent = "投稿に失敗しました"; }
+}
+document.getElementById("lib_boardButton").onclick = shareBoardOpen;
+
 // ===== Catbox軽量版・全敵取得（失敗時はMEGAへフォールバック）=====
 const CATBOX_EFFECTS_URL = "https://files.catbox.moe/agu4id.zip";
 const CATBOX_ENEMIES = {
@@ -2758,11 +2913,18 @@ async function catboxLoadEnemy(enemy) {
       ...await zipToFiles(new File([enBlob], "enemy.zip")),
     ];
     megaStatus("");
-    await loadStoryFiles(files, { keepList: true });
-    const loaded = state.enemies.find(e => e.name === enemy.name);
-    if (loaded) loaded._loaded = true;
+    await loadStoryFiles(files, { keepList: true, stripCss: !!enemy.shared });
+    const loaded = state.enemies.find(e => e.name === enemy.name) ||
+      state.enemies.find(e => e._loaded !== true && !e.catboxUrl && !e.megaNode);
+    if (loaded) { loaded._loaded = true; enemy._loadedName = loaded.name; }
     return true;
   } catch (err) {
+    if (enemy.shared) {
+      console.error(err);
+      megaStatus("");
+      showError("共有敵の取得エラー: " + err.message);
+      return false;
+    }
     console.warn("Catbox取得失敗、MEGAへフォールバック:", err);
     megaStatus("取得先を切り替え中…");
     try {
@@ -2902,6 +3064,8 @@ document.getElementById("lib_megaButton").onclick = async () => {
     videoURLs: {}, imageURLs: {}, charaURL: null, sfxText: "", cssText: "",
     catboxUrl: url,
   }));
+  sharedEnemies().forEach((e, i) =>
+    state.enemies.push(sharedPlaceholder(e.name || ("共有敵" + (i + 1)), e.url)));
   await showLibrary();
 };
 
