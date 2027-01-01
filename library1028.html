@@ -2983,12 +2983,13 @@ async function catboxLoadEnemy(enemy) {
     ];
     megaStatus("");
     const _mainEntry = enemy.shared ? state.enemies.find(e => e.name === enemy.displayName) : null;
+    const _prevSet = new Set(state.enemies);
     await loadStoryFiles(files, { keepList: true, stripCss: !!enemy.shared });
     let loaded = state.enemies.find(e => e.name === enemy.name);
     if (enemy.shared) {
-      const fresh = state.enemies.find(e => e !== enemy && e._loaded && e.name === enemy.displayName);
+      const fresh = state.enemies.find(e => e !== enemy && e._loaded && (!_prevSet.has(e) || e.name === enemy.displayName));
       if (fresh) {
-        fresh.displayName = fresh.name;
+        fresh.displayName = enemy.displayName;
         fresh.name = enemy.name;
         fresh.shared = true;
         fresh.catboxUrl = enemy.catboxUrl;
