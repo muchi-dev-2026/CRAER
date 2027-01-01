@@ -2341,11 +2341,12 @@ async function showLibrary() {
       const del = document.createElement("span");
       del.textContent = "×";
       del.title = "この共有敵を削除";
-      del.style.cssText = "margin-left:10px;font-size:13px;color:rgba(255,230,242,.55);padding:2px 6px;";
+      del.style.cssText = "margin-left:12px;font-size:16px;line-height:1;color:#ffe6f2;background:rgba(0,0,0,.45);border:1px solid rgba(255,230,242,.6);border-radius:50%;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;";
       del.onclick = (ev) => {
         ev.stopPropagation();
         if (!confirm("「" + (enemy.displayName || enemy.name) + "」を一覧から削除しますか？")) return;
         sharedSave(sharedEnemies().filter(e => e.url !== enemy.catboxUrl));
+        megaCacheDelete("catbox:" + enemy.catboxUrl);
         state.enemies = state.enemies.filter(e => e !== enemy);
         showLibrary();
       };
@@ -2860,7 +2861,7 @@ async function shareBoardOpen() {
       const row = document.createElement("div");
       row.style.cssText = "border:1px solid rgba(255,230,242,.25);border-radius:6px;padding:12px;margin-bottom:10px;";
       const title = document.createElement("div");
-      title.textContent = it.name + "　" + (it.size ? (it.size / 1048576).toFixed(1) + "MB" : "");
+      title.textContent = it.name + "　" + (it.size > 104857 ? (it.size / 1048576).toFixed(1) + "MB" : "容量不明");
       const memo = document.createElement("div");
       memo.style.cssText = "font-size:12px;opacity:.85;margin:6px 0;";
       memo.textContent = it.memo || "";
@@ -2900,10 +2901,8 @@ async function shareBoardPost() {
   try {
     payload.size = 0;
     try {
-      const head = await fetch(payload.url.trim(), { headers: { Range: "bytes=0-0" } });
-      const range = head.headers.get("content-range") || "";
-      const m = range.match(/\/(\d+)$/);
-      payload.size = m ? Number(m[1]) : (Number(head.headers.get("content-length")) || 0);
+      const head = await fetch(payload.url.trim());
+      payload.size = Number(head.headers.get("content-length")) || 0;
       if (head.body) head.body.cancel();
     } catch { /* サイズ不明のまま投稿する */ }
     if (payload.size > 80 * 1024 * 1024) { status.textContent = "zipが大きすぎます（上限80MB）"; return; }
@@ -3066,6 +3065,12 @@ async function megaCacheGet(key) {
       req.onerror = () => resolve(null);
     });
   } catch { return null; }
+}
+async function megaCacheDelete(key) {
+  try {
+    const db = await trialCacheDB();
+    db.transaction("files", "readwrite").objectStore("files").delete(key);
+  } catch { /* 消せなくても一覧からは消える */ }
 }
 async function megaCachePut(key, blob) {
   try {
