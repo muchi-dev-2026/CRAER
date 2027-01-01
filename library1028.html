@@ -2333,10 +2333,24 @@ async function showLibrary() {
     btn.className = "lib_command";
     const nameEl = document.createElement("span");
     nameEl.className = "lib_command-name";
-    nameEl.textContent = (_wins[enemy.name] > 0 ? '† ' : '') + enemy.name;
+    nameEl.textContent = (_wins[enemy.name] > 0 ? '† ' : '') + (enemy.displayName || enemy.name);
     nameEl.style.animationDelay = (Math.random() * 4).toFixed(2) + "s";
     nameEl.style.animationDuration = (1.5 + Math.random() * 2).toFixed(2) + "s";
     btn.appendChild(nameEl);
+    if (enemy.shared) {
+      const del = document.createElement("span");
+      del.textContent = "×";
+      del.title = "この共有敵を削除";
+      del.style.cssText = "margin-left:10px;font-size:13px;color:rgba(255,230,242,.55);padding:2px 6px;";
+      del.onclick = (ev) => {
+        ev.stopPropagation();
+        if (!confirm("「" + (enemy.displayName || enemy.name) + "」を一覧から削除しますか？")) return;
+        sharedSave(sharedEnemies().filter(e => e.url !== enemy.catboxUrl));
+        state.enemies = state.enemies.filter(e => e !== enemy);
+        showLibrary();
+      };
+      btn.appendChild(del);
+    }
     btn.onclick = () => selectEnemy(enemy, btn);
     commandLayer.appendChild(btn);
   });
@@ -2503,7 +2517,7 @@ function showEnemyPage(enemy) {
     }
   }
   
-  enemyName.textContent = enemy.info.name || enemy.name;
+  enemyName.textContent = enemy.info.name || enemy.displayName || enemy.name;
   enemyMeta.textContent = enemy.info.author ? `by ${enemy.info.author}` : "";
   enemyDescription.textContent = enemy.info.description || "";
 }
@@ -2771,7 +2785,9 @@ function sharedSave(list) {
   try { localStorage.setItem("craer_shared_enemies", JSON.stringify(list)); } catch {}
 }
 function sharedPlaceholder(name, url) {
-  return { name, info: {}, timelineText: "", serifText: "", videoURLs: {}, imageURLs: {},
+  // 内部名はURLで一意化し、本編の同名敵と混ざらないようにする。表示はdisplayName
+  const key = name + "\u0001" + url;
+  return { name: key, displayName: name, info: {}, timelineText: "", serifText: "", videoURLs: {}, imageURLs: {},
            charaURL: null, sfxText: "", cssText: "", catboxUrl: url, shared: true };
 }
 async function sharedAddFromUrl(input) {
@@ -2908,8 +2924,10 @@ function buildEnemyList() {
   state.enemies = Object.entries(CATBOX_ENEMIES).map(([name, url]) =>
     loaded[name] || { name, info: {}, timelineText: "", serifText: "",
       videoURLs: {}, imageURLs: {}, charaURL: null, sfxText: "", cssText: "", catboxUrl: url });
-  sharedEnemies().forEach((e, i) =>
-    state.enemies.push(loaded[e.name] || sharedPlaceholder(e.name || ("共有敵" + (i + 1)), e.url)));
+  sharedEnemies().forEach((e, i) => {
+    const ph = sharedPlaceholder(e.name || ("共有敵" + (i + 1)), e.url);
+    state.enemies.push(loaded[ph.name] || ph);
+  });
   Object.values(loaded).forEach(e => {
     if (!state.enemies.some(x => x.name === e.name)) state.enemies.push(e);
   });
@@ -2965,9 +2983,24 @@ async function catboxLoadEnemy(enemy) {
       ...await zipToFiles(new File([enBlob], "enemy.zip")),
     ];
     megaStatus("");
+    const _mainEntry = enemy.shared ? state.enemies.find(e => e.name === enemy.displayName) : null;
     await loadStoryFiles(files, { keepList: true, stripCss: !!enemy.shared });
-    const loaded = state.enemies.find(e => e.name === enemy.name) ||
-      state.enemies.find(e => e._loaded !== true && !e.catboxUrl && !e.megaNode);
+    let loaded = state.enemies.find(e => e.name === enemy.name);
+    if (enemy.shared) {
+      const fresh = state.enemies.find(e => e !== enemy && e._loaded && e.name === enemy.displayName);
+      if (fresh) {
+        fresh.displayName = fresh.name;
+        fresh.name = enemy.name;
+        fresh.shared = true;
+        fresh.catboxUrl = enemy.catboxUrl;
+        state.enemies = state.enemies.filter(e => e !== enemy);
+        if (_mainEntry && !state.enemies.includes(_mainEntry)) {
+          const idx = state.enemies.indexOf(fresh);
+          state.enemies.splice(idx, 0, _mainEntry);
+        }
+        loaded = fresh;
+      }
+    }
     if (loaded) { loaded._loaded = true; enemy._loadedName = loaded.name; }
     return true;
   } catch (err) {
