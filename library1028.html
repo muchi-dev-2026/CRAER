@@ -2840,6 +2840,10 @@ async function shareBoardPost() {
   };
   status.textContent = "投稿中…";
   try {
+    const head = await fetch(payload.url.trim(), { method: "HEAD" });
+    if (!head.ok) { status.textContent = "zipにアクセスできません (" + head.status + ")"; return; }
+    payload.size = Number(head.headers.get("content-length")) || 0;
+    if (payload.size > 80 * 1024 * 1024) { status.textContent = "zipが大きすぎます（上限80MB）"; return; }
     const res = await fetch(SHARE_API_URL + "/enemies", { method: "POST",
       headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
     const data = await res.json();
@@ -2872,6 +2876,7 @@ async function catboxFetchZip(url, label, baseDone, total) {
     const reader = res.body.getReader();
     const chunks = []; let got = 0;
     const len = Number(res.headers.get("content-length")) || 0;
+    if (len > 80 * 1024 * 1024) throw new Error(label + "が大きすぎます（上限80MB）");
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
