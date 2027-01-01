@@ -1076,6 +1076,10 @@ body:has(#lib_libraryScreen.active) #lib_audioToggle,
 body:has(#lib_enemyScreen.active) #lib_audioToggle {
   display: block;
 }
+body:has(#lib_libraryScreen.active) #lib_volume,
+body:has(#lib_enemyScreen.active) #lib_volume {
+  display: block;
+}
 /* ★追加：SKIP ボタンは、図書館と戦闘中（← 戻る / close）だけ表示する */
 #lib_skipToggle { display: none; }
 body:has(#lib_libraryScreen.active) #lib_skipToggle,
@@ -1470,6 +1474,8 @@ body:has(#game[style*="display: flex"]) #lib_skipToggle {
 <button id="lib_skipToggle" class="lib_skipToggle">SKIP OFF</button>
 <button id="lib_recapCC" class="lib_skipToggle" style="display: none; top: 50px;">CC OFF</button>
 <button id="lib_audioToggle" class="lib_skipToggle" aria-label="SOUND" title="SOUND">♪</button>
+<input id="lib_volume" type="range" min="0" max="100" value="100" aria-label="音量"
+  style="position:fixed;top:16px;left:58px;width:90px;z-index:60;display:none;accent-color:#ff69b4;">
     
     <!-- ⓪ イントロ画面 -->
   <div id="lib_introScreen" class="lib_screen active">
@@ -1875,13 +1881,15 @@ function readFileText(file){
 //   evideo・touch_fx の動画ファイルは、動画を無音にして、音だけを Web Audio で鳴らす（音声トラックがなければ無音）
 window.CRAER_AUDIO = (() => {
   const A = { on: false, ctx: null, master: null, bgm: null, want: null, buffers: {}, loops: {}, picks: {}, gauge: null, listeners: [] };
-  try { A.on = localStorage.getItem('craer_sound') !== '0'; } catch (e) { A.on = true; }   // 初期は ON（♪で OFF にした人だけ、保存された '0' で OFF のまま）
+  try { A.on = localStorage.getItem('craer_sound') !== '0'; } catch (e) { A.on = true; }
+  A.volume = 1;
+  try { const v = parseFloat(localStorage.getItem('craer_volume')); if (v >= 0 && v <= 1) A.volume = v; } catch (e) {}   // 初期は ON（♪で OFF にした人だけ、保存された '0' で OFF のまま）
   function ensure() {
     if (A.ctx) return A.ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
     try { A.ctx = new AC(); } catch (e) { return null; }
-    A.master = A.ctx.createGain(); A.master.gain.value = 1; A.master.connect(A.ctx.destination);
+    A.master = A.ctx.createGain(); A.master.gain.value = A.volume; A.master.connect(A.ctx.destination);
     return A.ctx;
   }
   function resume() { const c = ensure(); if (c && c.state === 'suspended') c.resume().catch(() => {}); }
@@ -2058,7 +2066,13 @@ window.CRAER_AUDIO = (() => {
   // メイン動画：SOUND ON で、戦闘画面（#game）が見えているときだけ、音を出す
   // （図書館に戻ったあとで、裏の動画が再生を続けても、音が漏れないようにする）
   function gameVisible() { const g = document.getElementById('game'); return !!g && getComputedStyle(g).display !== 'none'; }
-  function syncMedia() { const v = document.getElementById('video'); if (v) v.muted = !(A.on && gameVisible()); }
+  function syncMedia() { const v = document.getElementById('video'); if (v) { v.muted = !(A.on && gameVisible()); v.volume = A.volume; } }
+  A.setVolume = (v) => {
+    A.volume = Math.max(0, Math.min(1, v));
+    try { localStorage.setItem('craer_volume', String(A.volume)); } catch (e) {}
+    if (A.master) A.master.gain.value = A.volume;
+    syncMedia();
+  };
   A.syncMedia = syncMedia;
   (function () { const v = document.getElementById('video'); if (v) { v.addEventListener('play', syncMedia); v.addEventListener('playing', syncMedia); } })();
   A.setOn = (v) => {
@@ -2090,6 +2104,16 @@ refreshAudioBtn();
 // 図書館・敵紹介の曲：assets/library.mp3（なければ、鳴らさない）
 const LIB_BGM_URL = "assets/library.mp3";
 function libBgm() { if (window.CRAER_AUDIO) CRAER_AUDIO.bgmSet("library.mp3 0.6", { "library.mp3": LIB_BGM_URL }, true); }
+const volumeSlider = document.getElementById("lib_volume");
+if (volumeSlider && window.CRAER_AUDIO) {
+  volumeSlider.value = Math.round(CRAER_AUDIO.volume * 100);
+  volumeSlider.addEventListener("input", () => CRAER_AUDIO.setVolume(volumeSlider.value / 100));
+}
+// イントロBGM：最初のタップで図書館の曲を流し始める（ブラウザの自動再生制限のため）
+document.addEventListener("pointerdown", function introBgm() {
+  document.removeEventListener("pointerdown", introBgm);
+  libBgm();
+}, { passive: true });
 
 // ===== スキップトグル =====
 const skipState = { on: false };
@@ -2776,7 +2800,7 @@ function shareBoardEl() {
     '<div id="sb_list">読み込み中…</div>' +
     '<div style="margin-top:26px;border-top:1px solid rgba(255,230,242,.3);padding-top:16px;">' +
     '<div style="letter-spacing:2px;margin-bottom:10px;">敵を投稿する</div>' +
-    '<p style="font-size:12px;opacity:.8;line-height:1.7;">敵zipをCatbox（catbox.moe）にアップロードし、そのURLを貼ってください。名前は出ません。</p>' +
+    '<p style="font-size:12px;opacity:.8;line-height:1.7;">敵zipを<a href="https://catbox.moe/" target="_blank" rel="noopener" style="color:#ff9fd0;">Catbox（catbox.moe）</a>にアップロードし、そのURLを貼ってください。名前は出ません。</p>' +
     '<input id="sb_name" placeholder="敵名" maxlength="40" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:9px;background:rgba(0,0,0,.5);border:1px solid rgba(255,230,242,.4);border-radius:4px;color:#ffe6f2;">' +
     '<input id="sb_memo" placeholder="コメント（任意）" maxlength="140" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:9px;background:rgba(0,0,0,.5);border:1px solid rgba(255,230,242,.4);border-radius:4px;color:#ffe6f2;">' +
     '<input id="sb_url" placeholder="https://files.catbox.moe/xxxx.zip" style="width:100%;box-sizing:border-box;margin-bottom:8px;padding:9px;background:rgba(0,0,0,.5);border:1px solid rgba(255,230,242,.4);border-radius:4px;color:#ffe6f2;">' +
