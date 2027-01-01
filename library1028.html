@@ -2308,7 +2308,11 @@ async function showLibrary() {
   libraryScreen.style.transition = "none";
   
   commandLayer.innerHTML = "";
-  const special = [
+  const special = state.localMode ? [
+    { name: "CRAERの物語", sub: "BACK TO CRAER", action: async () => { state.localMode = false; buildEnemyList(); await showLibrary(); } },
+    { name: "自分の物語", sub: "LOAD YOUR OWN STORY", action: () => folderButton.click() },
+    { name: "誰かの物語", sub: "STORIES BY OTHERS", action: () => shareBoardOpen() },
+  ] : [
     { name: "自分の物語", sub: "LOAD YOUR OWN STORY", action: () => folderButton.click() },
     { name: "誰かの物語", sub: "STORIES BY OTHERS", action: () => shareBoardOpen() },
   ];
@@ -2593,6 +2597,7 @@ folderButton.onclick = () => {
   input.onchange = async (e) => {
     const files = Array.from(e.target.files);
     input.value = "";
+    state.localMode = true;
     await loadStoryFiles(files);
   };
   input.click();
@@ -2726,12 +2731,13 @@ function zipParseCentral(buf) {
     const flags = dv.getUint16(off + 8, true);
     const method = dv.getUint16(off + 10, true);
     const compSize = dv.getUint32(off + 20, true);
+    const uncompSize = dv.getUint32(off + 24, true);
     const nameLen = dv.getUint16(off + 28, true);
     const extraLen = dv.getUint16(off + 30, true);
     const commentLen = dv.getUint16(off + 32, true);
     const localOff = dv.getUint32(off + 42, true);
     const name = zipDecodeName(u8.subarray(off + 46, off + 46 + nameLen), flags);
-    entries.push({name, method, compSize, localOff});
+    entries.push({name, method, compSize, uncompSize, localOff});
     off += 46 + nameLen + extraLen + commentLen;
   }
   return entries;
@@ -2757,6 +2763,9 @@ async function zipToFiles(file, onProgress) {
   const buf = await file.arrayBuffer();
   const entries = zipParseCentral(buf).filter(e => !e.name.endsWith("/") &&
     !e.name.split("/").includes("__MACOSX") && !e.name.endsWith(".DS_Store"));
+  const totalUncomp = entries.reduce((a, e) => a + (e.uncompSize || 0), 0);
+  if (entries.length > 200 || totalUncomp > 300 * 1024 * 1024)
+    throw new Error("zipが大きすぎます（展開後300MB・200ファイルまで）");
   const norm = zipNormalizePaths(entries.map(e => e.name));
   const files = [];
   for (let i = 0; i < entries.length; i++) {
@@ -3073,10 +3082,34 @@ async function megaCacheDelete(key) {
     db.transaction("files", "readwrite").objectStore("files").delete(key);
   } catch { /* 消せなくても一覧からは消える */ }
 }
+const CACHE_LIMIT = 800 * 1024 * 1024;
+function cacheMeta() {
+  try { return JSON.parse(localStorage.getItem("craer_cache_meta") || "{}"); } catch { return {}; }
+}
+function cacheMetaSave(m) {
+  try { localStorage.setItem("craer_cache_meta", JSON.stringify(m)); } catch {}
+}
 async function megaCachePut(key, blob) {
   try {
     const db = await trialCacheDB();
     db.transaction("files", "readwrite").objectStore("files").put(blob, key);
+    const meta = cacheMeta();
+    meta[key] = { size: blob.size, at: Date.now() };
+    let total = Object.values(meta).reduce((a, v) => a + (v.size || 0), 0);
+    if (total > CACHE_LIMIT) {
+      const protectedKeys = new Set(["catbox:" + CATBOX_EFFECTS_URL,
+        ...Object.values(CATBOX_ENEMIES).map(u => "catbox:" + u)]);
+      const old = Object.entries(meta)
+        .filter(([k]) => !protectedKeys.has(k) && k !== key)
+        .sort((a, b) => (a[1].at || 0) - (b[1].at || 0));
+      for (const [k, v] of old) {
+        if (total <= CACHE_LIMIT) break;
+        db.transaction("files", "readwrite").objectStore("files").delete(k);
+        total -= v.size || 0;
+        delete meta[k];
+      }
+    }
+    cacheMetaSave(meta);
   } catch { /* 保存できなくても遊べる */ }
 }
 function megaCollectFiles(node, prefix, out) {
