@@ -2154,23 +2154,37 @@ async function translateSerif(enemy) {
   if (!targets.length) return;
   megaStatus("翻訳中…");
   try {
-    const res = await fetch(SHARE_API_URL + "/translate-lines", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target: lang, lines: targets }),
-    });
-    const data = await res.json();
-    if (!res.ok || !Array.isArray(data.lines)) throw new Error(data.error || res.status);
-    const map = new Map(targets.map((t, i) => [t, data.lines[i] || t]));
+    const translateChunk = async (chunk) => {
+      const res = await fetch(SHARE_API_URL + "/translate-lines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target: lang, lines: chunk }),
+      });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.lines)) return data.lines;
+      if (chunk.length > 1) {
+        const half = Math.ceil(chunk.length / 2);
+        return [...await translateChunk(chunk.slice(0, half)),
+                ...await translateChunk(chunk.slice(half))];
+      }
+      throw new Error(data.error || res.status);
+    };
+    const translated = [];
+    for (let i = 0; i < targets.length; i += 15) {
+      megaStatus("翻訳中… " + Math.min(i + 15, targets.length) + "/" + targets.length);
+      translated.push(...await translateChunk(targets.slice(i, i + 15)));
+    }
+    const map = new Map(targets.map((t, i) => [t, translated[i] || t]));
     enemy.serifText = lines.map(line => {
       const m = line.match(re);
       return m ? m[1] + (map.get(m[2].trim()) || m[2]) : line;
     }).join("\n");
     enemy._translatedLang = lang;
+    megaStatus("");
   } catch (e) {
     console.warn("翻訳失敗、原文で続行:", e);
-  } finally {
-    megaStatus("");
+    megaStatus("翻訳に失敗しました（原文で開始）");
+    setTimeout(() => megaStatus(""), 3000);
   }
 }
 skipToggleBtn.onclick = () => {
