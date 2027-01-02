@@ -2154,12 +2154,20 @@ async function translateSerif(enemy) {
   if (!targets.length) return;
   megaStatus("翻訳中…");
   try {
-    megaStatus("翻訳中…");
-    const res = await fetch(SHARE_API_URL + "/translate-lines", {
+    const _t0 = Date.now();
+    const _timer = setInterval(() => {
+      megaStatus("翻訳中… " + targets.length + "行（" +
+        Math.floor((Date.now() - _t0) / 1000) + "秒）");
+    }, 1000);
+    megaStatus("翻訳中… " + targets.length + "行");
+    let res;
+    try {
+      res = await fetch(SHARE_API_URL + "/translate-lines", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ target: lang, lines: targets }),
-    });
+        body: JSON.stringify({ target: lang, lines: targets }),
+      });
+    } finally { clearInterval(_timer); }
     const data = await res.json();
     if (!res.ok || !Array.isArray(data.lines)) throw new Error(data.error || res.status);
     const translated = data.lines;
