@@ -2146,7 +2146,7 @@ async function translateSerif(enemy) {
   const lines = src.split("\n");
   const targets = [];
   const seen = new Set();
-  const re = /^(\s*(?:serif1?|SYSTEM_MESSAGE|COMMAND_GUIDE|BUTTON1|BUTTON2|BUTTON3|DEFAULT)\s*:\s*)(.+)$/i;
+  const re = /^(\s*(?:serif1?|SYSTEM_MESSAGE|COMMAND_GUIDE|BUTTON1|BUTTON2|BUTTON3|DEFAULT|description)\s*:\s*)(.+)$/i;
   for (const line of lines) {
     const m = line.match(re);
     if (m && !seen.has(m[2].trim())) { seen.add(m[2].trim()); targets.push(m[2].trim()); }
@@ -2179,6 +2179,8 @@ async function translateSerif(enemy) {
       const m = line.match(re);
       return m ? m[1] + (map.get(m[2].trim()) || m[2]) : line;
     }).join("\n");
+    const descLine = enemy.serifText.split("\n").find(l => /^\s*description\s*:/i.test(l));
+    if (descLine && enemy.info) enemy.info.description = descLine.replace(/^\s*description\s*:\s*/i, "");
     enemy._translatedLang = lang;
     megaStatus("");
   } catch (e) {
