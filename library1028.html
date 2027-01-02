@@ -2505,6 +2505,7 @@ async function selectEnemy(enemy, btn) {
     if (loaded && loaded !== enemy) return selectEnemy(loaded, btn);
     enemy = loaded || enemy;
   }
+  await translateSerif(enemy);
   if (skipState.on) {
     state.currentEnemy = enemy;
     showEnemyPage(enemy);
