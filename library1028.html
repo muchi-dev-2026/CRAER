@@ -2806,7 +2806,13 @@ async function sharedAddFromUrl(input) {
   if (!/^https:\/\//.test(url)) throw new Error("httpsのURLを入力してください");
   let entries = [];
   if (/\.txt(\?|$)/i.test(url)) {
-    const res = await fetch(url);
+    const ctrl = new AbortController();
+    let stallTimer = setTimeout(() => ctrl.abort(), 20000);
+    const res = await fetch(url, { signal: ctrl.signal }).catch(e => {
+      clearTimeout(stallTimer);
+      throw new Error("一覧txtの取得がタイムアウトしました");
+    });
+    clearTimeout(stallTimer);
     if (!res.ok) throw new Error("一覧txtの取得失敗 (" + res.status + ")");
     const text = await res.text();
     entries = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
@@ -2927,7 +2933,7 @@ async function shareBoardPost() {
 
 
 // ===== 敵一覧の構築とTOUCH TO START =====
-const EDITION = "public"; // "public"=ミミックのみのお試し版 / "follower"=全敵＋誰かの物語
+const EDITION = "follower"; // "public"=ミミックのみのお試し版 / "follower"=全敵＋誰かの物語
 function buildEnemyList() {
   const loaded = {};
   state.enemies.forEach(e => { if (e._loaded && !e.local) loaded[e.name] = e; });
@@ -2967,29 +2973,98 @@ const CATBOX_ENEMIES = {
 async function catboxFetchZip(url, label, baseDone, total) {
   let blob = await megaCacheGet("catbox:" + url);
   if (!blob) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(label + "の取得失敗 (" + res.status + ")");
-    const reader = res.body.getReader();
-    const chunks = []; let got = 0;
-    const len = Number(res.headers.get("content-length")) || 0;
-    if (len > 80 * 1024 * 1024) throw new Error(label + "が大きすぎます（上限80MB）");
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      chunks.push(value); got += value.length;
-      megaStatus(label + " を取得中… " + (got / 1048576).toFixed(1) + "MB" +
-        (len ? " / " + (len / 1048576).toFixed(1) + "MB（" + Math.round(got / len * 100) + "%）" : ""));
+    // 20秒進捗がなければ打ち切る（応答開始前・受信途中のどちらで止まっても効く）
+    const ctrl = new AbortController();
+    let stallTimer = setTimeout(() => ctrl.abort(), 20000);
+    const armStall = () => { clearTimeout(stallTimer); stallTimer = setTimeout(() => ctrl.abort(), 20000); };
+    try {
+      const res = await fetch(url, { signal: ctrl.signal });
+      armStall();
+      if (!res.ok) throw new Error(label + "の取得失敗 (" + res.status + ")");
+      const reader = res.body.getReader();
+      const chunks = []; let got = 0;
+      const len = Number(res.headers.get("content-length")) || 0;
+      if (len > 80 * 1024 * 1024) throw new Error(label + "が大きすぎます（上限80MB）");
+      for (;;) {
+        const { done, value } = await reader.read();
+        armStall();
+        if (done) break;
+        chunks.push(value); got += value.length;
+        megaStatus(label + " を取得中… " + (got / 1048576).toFixed(1) + "MB" +
+          (len ? " / " + (len / 1048576).toFixed(1) + "MB（" + Math.round(got / len * 100) + "%）" : ""));
+      }
+      blob = new Blob(chunks, { type: "application/zip" });
+      megaCachePut("catbox:" + url, blob);
+    } catch (e) {
+      if (e && e.name === "AbortError") throw new Error(label + "の取得がタイムアウトしました");
+      throw e;
+    } finally {
+      clearTimeout(stallTimer);
     }
-    blob = new Blob(chunks, { type: "application/zip" });
-    megaCachePut("catbox:" + url, blob);
+  }
+  return blob;
+}
+let _megaZipFolder = null;
+async function megaZipFetchZip(fileName, label, progress) {
+  const mega = await megaLoadLib();
+  if (!_megaZipFolder) {
+    const root = mega.File.fromURL(MEGA_ZIP_FOLDER_URL);
+    await root.loadAttributes();
+    _megaZipFolder = root;
+  }
+  const norm = x => (x || "").normalize("NFC");
+  const node = (_megaZipFolder.children || []).find(c => !c.directory && norm(c.name) === norm(fileName));
+  if (!node) throw new Error(fileName + " がMEGA圧縮版にありません");
+  const key = `megazip:${fileName}:${node.size}:${node.timestamp || 0}`;
+  let blob = await megaCacheGet(key);
+  if (!blob) {
+    megaStatus(label + " を取得中…");
+    const download = () => new Promise((resolve, reject) => {
+      const chunks = [];
+      let got = 0;
+      const stream = node.download();
+      stream.on("data", d => {
+        chunks.push(d); got += d.length;
+        if (progress) progress(got, node.size || 0);
+      });
+      stream.on("end", () => resolve(new Blob(chunks, { type: "application/zip" })));
+      stream.on("error", reject);
+    });
+    try { blob = await download(); }
+    catch (e) { blob = await download(); }
+    megaCachePut(key, blob);
+  } else if (progress) {
+    progress(node.size || 0, node.size || 0);
   }
   return blob;
 }
 async function catboxLoadEnemy(enemy) {
   try {
     megaStatus(enemy.name + " を取得中…");
-    const fxBlob = await catboxFetchZip(CATBOX_EFFECTS_URL, enemy.name, 0, 0);
-    const enBlob = await catboxFetchZip(enemy.catboxUrl, enemy.name, 0, 0);
+    let fxBlob, enBlob;
+    if (!enemy.shared && MEGA_ZIP_FOLDER_URL) {
+      try {
+        const prog = { fx: [0, 0], en: [0, 0] };
+        const showProg = () => {
+          const got = prog.fx[0] + prog.en[0];
+          const total = prog.fx[1] + prog.en[1];
+          if (total > 0) megaStatus(enemy.name + " を取得中… " +
+            (got / 1048576).toFixed(1) + "MB / " + (total / 1048576).toFixed(1) +
+            "MB（" + Math.round(got / total * 100) + "%）");
+        };
+        [fxBlob, enBlob] = await Promise.all([
+          megaZipFetchZip("effects.zip", enemy.name, (g, t) => { prog.fx = [g, t]; showProg(); }),
+          megaZipFetchZip(enemy.name + ".zip", enemy.name, (g, t) => { prog.en = [g, t]; showProg(); }),
+        ]);
+      } catch (e) {
+        console.warn("MEGA圧縮版取得失敗、Catboxへフォールバック:", e);
+        fxBlob = enBlob = null;
+      }
+    }
+    if (!fxBlob || !enBlob) {
+      fxBlob = await catboxFetchZip(CATBOX_EFFECTS_URL, enemy.name, 0, 0);
+      enBlob = await catboxFetchZip(enemy.catboxUrl, enemy.name, 0, 0);
+    }
     const files = [
       ...await zipToFiles(new File([fxBlob], "effects.zip")),
       ...await zipToFiles(new File([enBlob], "enemy.zip")),
@@ -3040,6 +3115,7 @@ async function catboxLoadEnemy(enemy) {
 // MEGAの共有フォルダから敵一覧を取り、選んだ敵＋effectsだけをダウンロードする。
 // 取得済みファイルはIndexedDBに保存し、次回は即開始する。
 const MEGA_FOLDER_URL = "https://mega.nz/folder/K0w2AZSQ#2gZyGQtIAcG3cOOfeziBcQ";
+const MEGA_ZIP_FOLDER_URL = "https://mega.nz/folder/y4hXhYYS#w1xZCMu2ukPTRrALnhLIjw"; // 圧縮版（effects.zip＋敵zip）
 let _megaLibPromise = null;
 function megaLoadLib() {
   if (window.mega) return Promise.resolve(window.mega);
