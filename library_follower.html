@@ -1087,7 +1087,9 @@ body:has(#game[style*="display: flex"]) #lib_skipToggle {
   display: block;
 }
 #lib_langSelect { display: none; background: rgba(0,0,0,0.35); }
-/* 言語選択は非表示（翻訳が安定するまで） */
+body:has(#lib_libraryScreen.active) #lib_langSelect {
+  display: block;
+}
 
 /* ============================================
    回想後コマンドバリアント：横並び（画面フィット・スマホ最適化）
@@ -2131,7 +2133,7 @@ if (langSelect) {
   langSelect.onchange = () => localStorage.setItem("craer_lang", langSelect.value);
 }
 function currentLang() {
-  return "original"; // 翻訳が安定するまで無効
+  return (langSelect && langSelect.value) || localStorage.getItem("craer_lang") || "original";
 }
 // セリフ.txtの文だけを翻訳して差し替える。タグ・形式は保持する。
 async function translateSerif(enemy) {
@@ -2152,26 +2154,25 @@ async function translateSerif(enemy) {
   if (!targets.length) return;
   megaStatus("翻訳中…");
   try {
-    const translateChunk = async (chunk) => {
-      const res = await fetch(SHARE_API_URL + "/translate-lines", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target: lang, lines: chunk }),
+    const _t0 = Date.now();
+    const _timer = setInterval(() => {
+      megaStatus("翻訳中… " + targets.length + "行（" +
+        Math.floor((Date.now() - _t0) / 1000) + "秒）");
+    }, 1000);
+    megaStatus("翻訳中… " + targets.length + "行");
+    let res;
+    try {
+      res = await fetch(SHARE_API_URL + "/translate-lines", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target: lang, lines: targets, name: enemy.displayName || enemy.name,
+          source: (targets.join("").match(/[\u3040-\u30ff\u4e00-\u9fff]/g) || []).length >
+            targets.join("").length * 0.1 ? "ja" : "en" }),
       });
-      const data = await res.json();
-      if (res.ok && Array.isArray(data.lines)) return data.lines;
-      if (chunk.length > 1) {
-        const half = Math.ceil(chunk.length / 2);
-        return [...await translateChunk(chunk.slice(0, half)),
-                ...await translateChunk(chunk.slice(half))];
-      }
-      throw new Error(data.error || res.status);
-    };
-    const translated = [];
-    for (let i = 0; i < targets.length; i += 15) {
-      megaStatus("翻訳中… " + Math.min(i + 15, targets.length) + "/" + targets.length);
-      translated.push(...await translateChunk(targets.slice(i, i + 15)));
-    }
+    } finally { clearInterval(_timer); }
+    const data = await res.json();
+    if (!res.ok || !Array.isArray(data.lines)) throw new Error(data.error || res.status);
+    const translated = data.lines;
     const map = new Map(targets.map((t, i) => [t, translated[i] || t]));
     enemy.serifText = lines.map(line => {
       const m = line.match(re);
@@ -2506,6 +2507,7 @@ async function selectEnemy(enemy, btn) {
     if (loaded && loaded !== enemy) return selectEnemy(loaded, btn);
     enemy = loaded || enemy;
   }
+  await translateSerif(enemy);
   if (skipState.on) {
     state.currentEnemy = enemy;
     showEnemyPage(enemy);
