@@ -2836,7 +2836,7 @@ async function zipToFiles(file, onProgress) {
   const totalUncomp = entries.reduce((a, e) => a + (e.uncompSize || 0), 0);
   if (entries.length > 200 || totalUncomp > 300 * 1024 * 1024)
     throw new Error("zipが大きすぎます（展開後300MB・200ファイルまで）");
-  const norm = zipNormalizePaths(entries.map(e => e.name));
+  const norm = zipNormalizePaths(entries.map(e => e.name.normalize("NFC")));
   const files = [];
   for (let i = 0; i < entries.length; i++) {
     const data = await zipEntryData(buf, entries[i]);
