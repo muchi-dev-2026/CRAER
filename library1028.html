@@ -2165,7 +2165,9 @@ async function translateSerif(enemy) {
       res = await fetch(SHARE_API_URL + "/translate-lines", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target: lang, lines: targets }),
+        body: JSON.stringify({ target: lang, lines: targets,
+          source: (targets.join("").match(/[\u3040-\u30ff\u4e00-\u9fff]/g) || []).length >
+            targets.join("").length * 0.1 ? "ja" : "en" }),
       });
     } finally { clearInterval(_timer); }
     const data = await res.json();
