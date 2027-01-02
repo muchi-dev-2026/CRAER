@@ -2154,26 +2154,15 @@ async function translateSerif(enemy) {
   if (!targets.length) return;
   megaStatus("翻訳中…");
   try {
-    const translateChunk = async (chunk) => {
-      const res = await fetch(SHARE_API_URL + "/translate-lines", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ target: lang, lines: chunk }),
-      });
-      const data = await res.json();
-      if (res.ok && Array.isArray(data.lines)) return data.lines;
-      if (chunk.length > 1) {
-        const half = Math.ceil(chunk.length / 2);
-        return [...await translateChunk(chunk.slice(0, half)),
-                ...await translateChunk(chunk.slice(half))];
-      }
-      throw new Error(data.error || res.status);
-    };
-    const translated = [];
-    for (let i = 0; i < targets.length; i += 15) {
-      megaStatus("翻訳中… " + Math.min(i + 15, targets.length) + "/" + targets.length);
-      translated.push(...await translateChunk(targets.slice(i, i + 15)));
-    }
+    megaStatus("翻訳中…");
+    const res = await fetch(SHARE_API_URL + "/translate-lines", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target: lang, lines: targets }),
+    });
+    const data = await res.json();
+    if (!res.ok || !Array.isArray(data.lines)) throw new Error(data.error || res.status);
+    const translated = data.lines;
     const map = new Map(targets.map((t, i) => [t, translated[i] || t]));
     enemy.serifText = lines.map(line => {
       const m = line.match(re);
