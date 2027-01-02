@@ -1083,10 +1083,11 @@ body:has(#lib_enemyScreen.active) #lib_volume {
 }
 /* ★追加：SKIP ボタンは、図書館と戦闘中（← 戻る / close）だけ表示する */
 #lib_skipToggle { display: none; }
-body:has(#lib_libraryScreen.active) #lib_skipToggle,
 body:has(#game[style*="display: flex"]) #lib_skipToggle {
   display: block;
 }
+#lib_langSelect { display: none; background: rgba(0,0,0,0.35); }
+/* 言語選択は非表示（翻訳が安定するまで） */
 
 /* ============================================
    回想後コマンドバリアント：横並び（画面フィット・スマホ最適化）
@@ -1473,6 +1474,13 @@ body:has(#game[style*="display: flex"]) #lib_skipToggle {
     
 <div id="freeNav"><button id="btnPrev" type="button">◀</button><button id="btnNext" type="button">▶</button></div>
 <button id="lib_skipToggle" class="lib_skipToggle">SKIP OFF</button>
+<select id="lib_langSelect" class="lib_skipToggle" aria-label="Language">
+  <option value="original">原文</option>
+  <option value="ja">日本語</option>
+  <option value="en">English</option>
+  <option value="zh">中文</option>
+  <option value="ko">한국어</option>
+</select>
 <button id="lib_recapCC" class="lib_skipToggle" style="display: none; top: 50px;">CC OFF</button>
 <button id="lib_audioToggle" class="lib_skipToggle" aria-label="SOUND" title="SOUND">♪</button>
 <input id="lib_volume" type="range" min="0" max="100" value="100" aria-label="音量"
@@ -2117,6 +2125,68 @@ document.addEventListener("pointerdown", function introBgm() {
 // ===== スキップトグル =====
 const skipState = { on: false };
 const skipToggleBtn = document.getElementById("lib_skipToggle");
+const langSelect = document.getElementById("lib_langSelect");
+if (langSelect) {
+  langSelect.value = localStorage.getItem("craer_lang") || "original";
+  langSelect.onchange = () => localStorage.setItem("craer_lang", langSelect.value);
+}
+function currentLang() {
+  return "original"; // 翻訳が安定するまで無効
+}
+// セリフ.txtの文だけを翻訳して差し替える。タグ・形式は保持する。
+async function translateSerif(enemy) {
+  const lang = currentLang();
+  if (!enemy || lang === "original" || !SHARE_API_URL) return;
+  if (enemy._translatedLang === lang) return;
+  if (!enemy._origSerifText) enemy._origSerifText = enemy.serifText || "";
+  const src = enemy._origSerifText;
+  if (!src) return;
+  const lines = src.split("\n");
+  const targets = [];
+  const seen = new Set();
+  const re = /^(\s*(?:serif1?|SYSTEM_MESSAGE|COMMAND_GUIDE|BUTTON1|BUTTON2|BUTTON3|DEFAULT|description)\s*:\s*)(.+)$/i;
+  for (const line of lines) {
+    const m = line.match(re);
+    if (m && !seen.has(m[2].trim())) { seen.add(m[2].trim()); targets.push(m[2].trim()); }
+  }
+  if (!targets.length) return;
+  megaStatus("翻訳中…");
+  try {
+    const translateChunk = async (chunk) => {
+      const res = await fetch(SHARE_API_URL + "/translate-lines", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ target: lang, lines: chunk }),
+      });
+      const data = await res.json();
+      if (res.ok && Array.isArray(data.lines)) return data.lines;
+      if (chunk.length > 1) {
+        const half = Math.ceil(chunk.length / 2);
+        return [...await translateChunk(chunk.slice(0, half)),
+                ...await translateChunk(chunk.slice(half))];
+      }
+      throw new Error(data.error || res.status);
+    };
+    const translated = [];
+    for (let i = 0; i < targets.length; i += 15) {
+      megaStatus("翻訳中… " + Math.min(i + 15, targets.length) + "/" + targets.length);
+      translated.push(...await translateChunk(targets.slice(i, i + 15)));
+    }
+    const map = new Map(targets.map((t, i) => [t, translated[i] || t]));
+    enemy.serifText = lines.map(line => {
+      const m = line.match(re);
+      return m ? m[1] + (map.get(m[2].trim()) || m[2]) : line;
+    }).join("\n");
+    const descLine = enemy.serifText.split("\n").find(l => /^\s*description\s*:/i.test(l));
+    if (descLine && enemy.info) enemy.info.description = descLine.replace(/^\s*description\s*:\s*/i, "");
+    enemy._translatedLang = lang;
+    megaStatus("");
+  } catch (e) {
+    console.warn("翻訳失敗、原文で続行:", e);
+    megaStatus("翻訳に失敗しました（原文で開始）");
+    setTimeout(() => megaStatus(""), 3000);
+  }
+}
 skipToggleBtn.onclick = () => {
   const gs = window.idx?.gameState;
   
@@ -2140,10 +2210,7 @@ skipToggleBtn.onclick = () => {
     return;
   }
   
-  // ★通常（図書館）→ スキップトグル
-  skipState.on = !skipState.on;
-  skipToggleBtn.textContent = skipState.on ? "SKIP ON" : "SKIP OFF";
-  skipToggleBtn.classList.toggle("on", skipState.on);
+  // 図書館では何もしない（言語選択に置き換え済み）
 };
 
 
@@ -2767,7 +2834,7 @@ async function zipToFiles(file, onProgress) {
   const totalUncomp = entries.reduce((a, e) => a + (e.uncompSize || 0), 0);
   if (entries.length > 200 || totalUncomp > 300 * 1024 * 1024)
     throw new Error("zipが大きすぎます（展開後300MB・200ファイルまで）");
-  const norm = zipNormalizePaths(entries.map(e => e.name));
+  const norm = zipNormalizePaths(entries.map(e => e.name.normalize("NFC")));
   const files = [];
   for (let i = 0; i < entries.length; i++) {
     const data = await zipEntryData(buf, entries[i]);
@@ -3085,7 +3152,7 @@ async function catboxLoadEnemy(enemy) {
       state.enemies = _prevList.map(e => e === enemy ? fresh : e);
       loaded = fresh;
     }
-    if (loaded) { loaded._loaded = true; enemy._loadedName = loaded.name; }
+    if (loaded) { loaded._loaded = true; enemy._loadedName = loaded.name; await translateSerif(loaded); }
     return true;
   } catch (err) {
     if (enemy.shared) {
